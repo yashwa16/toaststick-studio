@@ -1,0 +1,776 @@
+import {
+  ArrowRight,
+  Check,
+  Download,
+  Eye,
+  Globe,
+  Layers,
+  Loader2,
+  Mail,
+  Monitor,
+  Shield,
+  Smartphone,
+  Sparkles,
+  Zap,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { compileToStaticHTML } from '../compiler'
+import { apiUrl } from '../config/api'
+import { useAuthStore } from '../store/authStore'
+import type { DocumentAST } from '../types/schema'
+import type { ApiCategory, ApiTemplate } from './TemplateModal'
+import { ToaststickLogo } from './ToaststickLogo'
+
+interface LandingContent {
+  navbar: {
+    brand_text: string
+    badge_text?: string
+    nav_links: { label: string; href: string }[]
+    login_label: string
+    dashboard_label: string
+    cta_label: string
+  }
+  hero: {
+    badge_text?: string
+    headline_line1: string
+    headline_line2: string
+    subheadline: string
+    primary_cta: string
+    secondary_cta: string
+    trust_note?: string
+  }
+  sandbox: {
+    section_label?: string
+    title: string
+    subtitle?: string
+    desktop_label: string
+    phone_label: string
+    edit_button_label: string
+  }
+  steps: {
+    eyebrow?: string
+    title: string
+    subtitle?: string
+    items: { number: string; title: string; description: string }[]
+  }
+  features: {
+    eyebrow?: string
+    title: string
+    subtitle?: string
+    items: { icon: string; badge?: string; title: string; description: string }[]
+  }
+  templates_section: {
+    eyebrow?: string
+    title: string
+    subtitle?: string
+    all_filter_label: string
+    use_button_label: string
+    preview_button_label: string
+    view_all_label: string
+  }
+  pricing_section: {
+    eyebrow?: string
+    title: string
+    subtitle?: string
+    monthly_suffix: string
+    free_price_label: string
+    popular_badge: string
+    cta_label: string
+    current_plan_note?: string
+  }
+  cta_banner: {
+    title: string
+    subtitle?: string
+    button_label: string
+    note?: string
+  }
+  footer: {
+    brand_text: string
+    tagline?: string
+    columns: { title: string; links: { label: string; href: string }[] }[]
+    socials: { platform: string; url: string }[]
+    copyright_text: string
+  }
+}
+
+interface ApiPlan {
+  id: number
+  slug: string
+  name: string
+  description: string
+  price_monthly: number
+  price_yearly: number
+  features: string[]
+  is_featured: boolean
+}
+
+interface LandingPageProps {
+  onStartBuilding: (doc?: DocumentAST) => void
+  onOpenDashboard: () => void
+  onOpenAuth: (mode?: 'login' | 'register') => void
+  onOpenTemplatesModal: () => void
+}
+
+export function LandingPage({
+  onStartBuilding,
+  onOpenDashboard,
+  onOpenAuth,
+  onOpenTemplatesModal,
+}: LandingPageProps) {
+  const { isAuthenticated } = useAuthStore()
+  const [content, setContent] = useState<LandingContent | null>(null)
+  const [plans, setPlans] = useState<ApiPlan[]>([])
+  const [categories, setCategories] = useState<ApiCategory[]>([])
+  const [templates, setTemplates] = useState<ApiTemplate[]>([])
+  const [loading, setLoading] = useState(true)
+
+  // Sandbox & Templates filter state
+  const [sandboxTemplateId, setSandboxTemplateId] = useState<number | null>(null)
+  const [sandboxViewport, setSandboxViewport] = useState<'desktop' | 'mobile'>('desktop')
+  const [selectedCategory, setSelectedCategory] = useState<string>('all')
+
+  useEffect(() => {
+    const fetchLandingData = async () => {
+      try {
+        const res = await fetch(apiUrl('/api/landing'))
+        const data = await res.json()
+        if (data.success) {
+          setContent(data.content)
+          setPlans(data.plans || [])
+          setCategories(data.categories || [])
+          setTemplates(data.templates || [])
+          if (data.templates && data.templates.length > 0) {
+            setSandboxTemplateId(data.templates[0].id)
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load landing page data:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchLandingData()
+  }, [])
+
+  if (loading || !content) {
+    return (
+      <div className="min-h-screen bg-[#faf9f5] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-zinc-500">
+          <Loader2 className="w-6 h-6 animate-spin text-zinc-800" />
+        </div>
+      </div>
+    )
+  }
+
+  const sandboxTemplates = templates.slice(0, 5)
+  const activeSandboxTemplate =
+    templates.find((t) => t.id === sandboxTemplateId) || templates[0] || null
+
+  const filteredTemplates = templates.filter((t) => {
+    if (selectedCategory === 'all') return true
+    return t.category?.slug === selectedCategory
+  })
+
+  const renderFeatureIcon = (iconName: string) => {
+    const props = { className: 'w-5 h-5 text-zinc-800' }
+    switch (iconName) {
+      case 'Sparkles':
+        return <Sparkles {...props} />
+      case 'Layers':
+        return <Layers {...props} />
+      case 'Smartphone':
+        return <Smartphone {...props} />
+      case 'Mail':
+        return <Mail {...props} />
+      case 'Download':
+        return <Download {...props} />
+      case 'Shield':
+        return <Shield {...props} />
+      case 'Globe':
+        return <Globe {...props} />
+      default:
+        return <Zap {...props} />
+    }
+  }
+
+  const handleFooterLinkClick = (href: string) => {
+    if (href === '/studio') {
+      onStartBuilding()
+    } else if (href === '/dashboard') {
+      if (isAuthenticated) {
+        onOpenDashboard()
+      } else {
+        onOpenAuth('login')
+      }
+    } else if (href.startsWith('#')) {
+      const el = document.querySelector(href)
+      el?.scrollIntoView({ behavior: 'smooth' })
+    } else {
+      window.open(href, '_blank', 'noopener,noreferrer')
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#faf9f5] text-[#18181b] selection:bg-zinc-900 selection:text-white">
+      {/* 1. Dynamic Navbar */}
+      <header className="sticky top-0 z-40 bg-[#faf9f5]/85 backdrop-blur-md border-b border-zinc-200/70">
+        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <ToaststickLogo variant="mark" height={24} />
+            <span className="font-bold text-base tracking-tight text-zinc-900">
+              {content.navbar.brand_text}
+            </span>
+            {content.navbar.badge_text && (
+              <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-200/80 text-zinc-700">
+                {content.navbar.badge_text}
+              </span>
+            )}
+          </div>
+
+          <nav className="hidden md:flex items-center gap-7">
+            {content.navbar.nav_links?.map((link, idx) => (
+              <a
+                key={idx}
+                href={link.href}
+                className="text-sm font-medium text-zinc-600 hover:text-zinc-950 transition"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-3">
+            {isAuthenticated ? (
+              <button
+                onClick={onOpenDashboard}
+                className="text-sm font-medium text-zinc-700 hover:text-zinc-950 px-3 py-1.5 rounded-lg hover:bg-zinc-200/60 transition cursor-pointer"
+              >
+                {content.navbar.dashboard_label}
+              </button>
+            ) : (
+              <button
+                onClick={() => onOpenAuth('login')}
+                className="text-sm font-medium text-zinc-700 hover:text-zinc-950 px-3 py-1.5 rounded-lg hover:bg-zinc-200/60 transition cursor-pointer"
+              >
+                {content.navbar.login_label}
+              </button>
+            )}
+            <button
+              onClick={() => onStartBuilding()}
+              className="text-sm font-semibold bg-zinc-900 hover:bg-black text-white px-4 py-2 rounded-full transition shadow-xs cursor-pointer"
+            >
+              {content.navbar.cta_label}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* 2. Hero Section */}
+      <section className="pt-20 pb-16 px-5 text-center max-w-4xl mx-auto">
+        {content.hero.badge_text && (
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-zinc-200/90 text-xs font-medium text-zinc-700 shadow-2xs mb-8">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <span>{content.hero.badge_text}</span>
+          </div>
+        )}
+
+        <h1 className="text-5xl sm:text-7xl font-bold tracking-tight text-zinc-950 leading-[1.05]">
+          <span className="block">{content.hero.headline_line1}</span>
+          <span className="block text-zinc-500 mt-1">{content.hero.headline_line2}</span>
+        </h1>
+
+        <p className="mt-6 text-lg sm:text-xl text-zinc-600 max-w-2xl mx-auto leading-relaxed">
+          {content.hero.subheadline}
+        </p>
+
+        <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+          <button
+            onClick={() => onStartBuilding()}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-zinc-900 hover:bg-black text-white font-semibold text-base shadow-sm transition cursor-pointer"
+          >
+            <span>{content.hero.primary_cta}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+          <a
+            href="#templates"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white hover:bg-zinc-100 text-zinc-800 border border-zinc-200 font-semibold text-base transition"
+          >
+            {content.hero.secondary_cta}
+          </a>
+        </div>
+
+        {content.hero.trust_note && (
+          <p className="mt-5 text-xs font-medium text-zinc-500">{content.hero.trust_note}</p>
+        )}
+      </section>
+
+      {/* 3. Live Interactive Sandbox */}
+      {activeSandboxTemplate && (
+        <section className="px-5 pb-24 max-w-6xl mx-auto">
+          <div className="bg-white rounded-3xl border border-zinc-200/90 shadow-sm overflow-hidden">
+            {/* Sandbox Header Bar */}
+            <div className="px-6 py-4 border-b border-zinc-100 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-zinc-50/70">
+              <div>
+                {content.sandbox.section_label && (
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+                    {content.sandbox.section_label}
+                  </span>
+                )}
+                <h2 className="text-sm font-bold text-zinc-900">{content.sandbox.title}</h2>
+              </div>
+
+              {/* Template Switcher Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                {sandboxTemplates.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setSandboxTemplateId(t.id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                      activeSandboxTemplate.id === t.id
+                        ? 'bg-zinc-900 text-white'
+                        : 'bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400'
+                    }`}
+                  >
+                    {t.name.split('—')[0].trim()}
+                  </button>
+                ))}
+              </div>
+
+              {/* Viewport Toggle & Edit CTA */}
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex items-center bg-zinc-200/70 p-0.5 rounded-lg">
+                  <button
+                    onClick={() => setSandboxViewport('desktop')}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
+                      sandboxViewport === 'desktop'
+                        ? 'bg-white text-zinc-900 shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                    <span>{content.sandbox.desktop_label}</span>
+                  </button>
+                  <button
+                    onClick={() => setSandboxViewport('mobile')}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
+                      sandboxViewport === 'mobile'
+                        ? 'bg-white text-zinc-900 shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span>{content.sandbox.phone_label}</span>
+                  </button>
+                </div>
+
+                <button
+                  onClick={() => onStartBuilding(activeSandboxTemplate.document_ast)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-black text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  <span>{content.sandbox.edit_button_label}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Live Compiled Iframe Preview */}
+            <div className="p-6 sm:p-10 bg-zinc-100/70 flex justify-center">
+              <div
+                className={`bg-white rounded-2xl border border-zinc-200 shadow-md overflow-hidden transition-all duration-300 ${
+                  sandboxViewport === 'mobile' ? 'w-[375px] h-[560px]' : 'w-full h-[540px]'
+                }`}
+              >
+                <iframe
+                  key={`${activeSandboxTemplate.id}-${sandboxViewport}`}
+                  srcDoc={compileToStaticHTML(activeSandboxTemplate.document_ast, undefined, {
+                    showBranding: false,
+                  })}
+                  title={activeSandboxTemplate.name}
+                  className="w-full h-full border-0"
+                  sandbox="allow-same-origin"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 4. How It Works (3 Steps) */}
+      <section className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          {content.steps.eyebrow && (
+            <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+              {content.steps.eyebrow}
+            </span>
+          )}
+          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
+            {content.steps.title}
+          </h2>
+          {content.steps.subtitle && (
+            <p className="mt-3 text-base text-zinc-600">{content.steps.subtitle}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {content.steps.items?.map((step, idx) => (
+            <div
+              key={idx}
+              className="bg-white rounded-2xl border border-zinc-200/80 p-7 flex flex-col justify-between"
+            >
+              <div>
+                <span className="inline-block text-xs font-bold tracking-widest text-zinc-400 mb-4">
+                  {step.number}
+                </span>
+                <h3 className="text-lg font-bold text-zinc-900 mb-2">{step.title}</h3>
+                <p className="text-sm text-zinc-600 leading-relaxed">{step.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. Features Bento Grid */}
+      <section id="features" className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          {content.features.eyebrow && (
+            <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+              {content.features.eyebrow}
+            </span>
+          )}
+          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
+            {content.features.title}
+          </h2>
+          {content.features.subtitle && (
+            <p className="mt-3 text-base text-zinc-600">{content.features.subtitle}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {content.features.items?.map((feat, idx) => (
+            <div
+              key={idx}
+              className="bg-white rounded-2xl border border-zinc-200/80 p-6 hover:border-zinc-300 transition"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center">
+                  {renderFeatureIcon(feat.icon)}
+                </div>
+                {feat.badge && (
+                  <span className="text-[11px] font-semibold text-zinc-500 bg-zinc-100 px-2.5 py-0.5 rounded-full">
+                    {feat.badge}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-base font-bold text-zinc-900 mb-1.5">{feat.title}</h3>
+              <p className="text-sm text-zinc-600 leading-relaxed">{feat.description}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. Dynamic Templates Showcase (from DB) */}
+      <section id="templates" className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+          <div className="max-w-xl">
+            {content.templates_section.eyebrow && (
+              <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+                {content.templates_section.eyebrow}
+              </span>
+            )}
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
+              {content.templates_section.title}
+            </h2>
+            {content.templates_section.subtitle && (
+              <p className="mt-3 text-base text-zinc-600">{content.templates_section.subtitle}</p>
+            )}
+          </div>
+
+          <button
+            onClick={onOpenTemplatesModal}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-800 hover:text-black underline underline-offset-4 cursor-pointer shrink-0"
+          >
+            <span>{content.templates_section.view_all_label}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Category Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
+          <button
+            onClick={() => setSelectedCategory('all')}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              selectedCategory === 'all'
+                ? 'bg-zinc-900 text-white'
+                : 'bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400'
+            }`}
+          >
+            {content.templates_section.all_filter_label}
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setSelectedCategory(cat.slug)}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                selectedCategory === cat.slug
+                  ? 'bg-zinc-900 text-white'
+                  : 'bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400'
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Template Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredTemplates.slice(0, 6).map((tpl) => (
+            <div
+              key={tpl.id}
+              className="group bg-white rounded-2xl border border-zinc-200/80 overflow-hidden hover:shadow-md transition flex flex-col"
+            >
+              <div className="aspect-[16/10] bg-zinc-100 relative overflow-hidden">
+                {tpl.thumbnail_url ? (
+                  <img
+                    src={tpl.thumbnail_url}
+                    alt={tpl.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-zinc-400 text-xs">
+                    {tpl.name}
+                  </div>
+                )}
+                <div className="absolute top-3 right-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-xs text-zinc-800 shadow-2xs">
+                    {tpl.tier}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-5 flex-1 flex flex-col justify-between">
+                <div>
+                  {tpl.category && (
+                    <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
+                      {tpl.category.name}
+                    </span>
+                  )}
+                  <h3 className="text-base font-bold text-zinc-900 mt-0.5">{tpl.name}</h3>
+                  <p className="text-xs text-zinc-600 mt-1.5 line-clamp-2 leading-relaxed">
+                    {tpl.description}
+                  </p>
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-zinc-100 flex items-center gap-2">
+                  <button
+                    onClick={() => onStartBuilding(tpl.document_ast)}
+                    className="flex-1 py-2 px-3 rounded-lg bg-zinc-900 hover:bg-black text-white text-xs font-semibold transition cursor-pointer"
+                  >
+                    {content.templates_section.use_button_label}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSandboxTemplateId(tpl.id)
+                      window.scrollTo({ top: 420, behavior: 'smooth' })
+                    }}
+                    className="py-2 px-3 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>{content.templates_section.preview_button_label}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 7. Dynamic Pricing Section (from DB) */}
+      <section id="pricing" className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          {content.pricing_section.eyebrow && (
+            <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+              {content.pricing_section.eyebrow}
+            </span>
+          )}
+          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
+            {content.pricing_section.title}
+          </h2>
+          {content.pricing_section.subtitle && (
+            <p className="mt-3 text-base text-zinc-600">{content.pricing_section.subtitle}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+          {plans.map((plan) => (
+            <div
+              key={plan.id}
+              className={`rounded-2xl p-7 flex flex-col justify-between transition ${
+                plan.is_featured
+                  ? 'bg-zinc-950 text-white border border-zinc-900 shadow-lg'
+                  : 'bg-white text-zinc-900 border border-zinc-200/90'
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-bold">{plan.name}</h3>
+                  {plan.is_featured && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white text-zinc-950">
+                      {content.pricing_section.popular_badge}
+                    </span>
+                  )}
+                </div>
+
+                <p
+                  className={`text-xs leading-relaxed mb-6 ${
+                    plan.is_featured ? 'text-zinc-400' : 'text-zinc-600'
+                  }`}
+                >
+                  {plan.description}
+                </p>
+
+                <div className="mb-6 flex items-baseline gap-1">
+                  <span className="text-4xl font-bold tracking-tight">
+                    {Number(plan.price_monthly) === 0
+                      ? content.pricing_section.free_price_label
+                      : `$${plan.price_monthly}`}
+                  </span>
+                  {Number(plan.price_monthly) > 0 && (
+                    <span
+                      className={`text-sm ${
+                        plan.is_featured ? 'text-zinc-400' : 'text-zinc-500'
+                      }`}
+                    >
+                      {content.pricing_section.monthly_suffix}
+                    </span>
+                  )}
+                </div>
+
+                <ul className="space-y-2.5 mb-8">
+                  {plan.features?.map((feat, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5 text-xs">
+                      <Check
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${
+                          plan.is_featured ? 'text-emerald-400' : 'text-zinc-900'
+                        }`}
+                      />
+                      <span className={plan.is_featured ? 'text-zinc-200' : 'text-zinc-700'}>
+                        {feat}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <button
+                onClick={() => {
+                  if (Number(plan.price_monthly) === 0) {
+                    onStartBuilding()
+                  } else {
+                    onOpenAuth('register')
+                  }
+                }}
+                className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  plan.is_featured
+                    ? 'bg-white text-zinc-950 hover:bg-zinc-100'
+                    : 'bg-zinc-900 text-white hover:bg-black'
+                }`}
+              >
+                {content.pricing_section.cta_label}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {content.pricing_section.current_plan_note && (
+          <p className="text-center text-xs text-zinc-500 mt-8">
+            {content.pricing_section.current_plan_note}
+          </p>
+        )}
+      </section>
+
+      {/* 8. Final CTA Banner */}
+      <section className="py-20 px-5 max-w-4xl mx-auto">
+        <div className="bg-zinc-950 text-white rounded-3xl p-10 sm:p-14 text-center">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+            {content.cta_banner.title}
+          </h2>
+          {content.cta_banner.subtitle && (
+            <p className="mt-4 text-base text-zinc-400 max-w-xl mx-auto">
+              {content.cta_banner.subtitle}
+            </p>
+          )}
+          <div className="mt-8">
+            <button
+              onClick={() => onStartBuilding()}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-zinc-950 hover:bg-zinc-100 font-semibold text-sm transition cursor-pointer"
+            >
+              <span>{content.cta_banner.button_label}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+          {content.cta_banner.note && (
+            <p className="mt-4 text-xs text-zinc-500">{content.cta_banner.note}</p>
+          )}
+        </div>
+      </section>
+
+      {/* 9. Dynamic Footer */}
+      <footer className="border-t border-zinc-200/80 bg-white py-14 px-5">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10">
+          <div className="md:col-span-2 space-y-3">
+            <div className="flex items-center gap-2">
+              <ToaststickLogo variant="mark" height={20} />
+              <span className="font-bold text-base text-zinc-900">
+                {content.footer.brand_text}
+              </span>
+            </div>
+            {content.footer.tagline && (
+              <p className="text-xs text-zinc-500 max-w-sm leading-relaxed">
+                {content.footer.tagline}
+              </p>
+            )}
+            <div className="flex items-center gap-4 pt-2">
+              {content.footer.socials?.map((soc, idx) => (
+                <a
+                  key={idx}
+                  href={soc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium text-zinc-500 hover:text-zinc-900 transition"
+                >
+                  {soc.platform}
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {content.footer.columns?.map((col, idx) => (
+            <div key={idx} className="space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                {col.title}
+              </h4>
+              <ul className="space-y-2">
+                {col.links?.map((link, lIdx) => (
+                  <li key={lIdx}>
+                    <button
+                      onClick={() => handleFooterLinkClick(link.href)}
+                      className="text-xs text-zinc-600 hover:text-zinc-950 transition cursor-pointer"
+                    >
+                      {link.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <div className="max-w-6xl mx-auto mt-12 pt-6 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
+          <span>{content.footer.copyright_text}</span>
+        </div>
+      </footer>
+    </div>
+  )
+}
