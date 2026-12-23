@@ -30,15 +30,16 @@ export function LeftSidebar() {
     renamePage,
     deletePage,
     selectedBlockId,
+    selectedArea,
     selectBlock,
+    selectSection,
+    selectArea,
     addBlock,
     removeBlock,
     moveBlock,
     duplicateBlock,
     getActivePage,
     getActiveSections,
-    updateNavbar,
-    updateFooter,
   } = useEditorStore()
 
   const [showAddMenu, setShowAddMenu] = useState(false)
@@ -47,8 +48,6 @@ export function LeftSidebar() {
   const [newPageSlug, setNewPageSlug] = useState('')
   const [editingPageId, setEditingPageId] = useState<string | null>(null)
   const [editingPageTitle, setEditingPageTitle] = useState('')
-  const [showHeaderSettings, setShowHeaderSettings] = useState(false)
-  const [showFooterSettings, setShowFooterSettings] = useState(false)
 
   const activePage = getActivePage()
   const sections = getActiveSections()
@@ -234,125 +233,60 @@ export function LeftSidebar() {
       {/* Header & Footer Quick Style Switchers */}
       <div className="p-2 border-b border-zinc-100 bg-zinc-50/50 flex items-center justify-between text-[11px]">
         <button
-          onClick={() => setShowHeaderSettings(!showHeaderSettings)}
-          className={`flex items-center gap-1 px-2 py-1 rounded text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60 transition ${
-            showHeaderSettings ? 'bg-zinc-200/80 text-zinc-900 font-semibold' : ''
+          onClick={() => selectArea('header')}
+          className={`flex items-center gap-1 px-2 py-1 rounded text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60 transition cursor-pointer ${
+            selectedArea === 'header' ? 'bg-zinc-200/80 text-zinc-900 font-semibold' : ''
           }`}
-          title="Customize Navbar Style"
+          title="Edit Header in Right Sidebar"
         >
           <Sliders className="w-3 h-3 text-zinc-500" />
           <span>Header Style</span>
         </button>
 
         <button
-          onClick={() => setShowFooterSettings(!showFooterSettings)}
-          className={`flex items-center gap-1 px-2 py-1 rounded text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60 transition ${
-            showFooterSettings ? 'bg-zinc-200/80 text-zinc-900 font-semibold' : ''
+          onClick={() => selectArea('footer')}
+          className={`flex items-center gap-1 px-2 py-1 rounded text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60 transition cursor-pointer ${
+            selectedArea === 'footer' ? 'bg-zinc-200/80 text-zinc-900 font-semibold' : ''
           }`}
-          title="Customize Footer Style"
+          title="Edit Footer in Right Sidebar"
         >
           <Sliders className="w-3 h-3 text-zinc-500" />
           <span>Footer Style</span>
         </button>
       </div>
 
-      {/* Header Layout Chooser Popover */}
-      {showHeaderSettings && doc.navbar && (
-        <div className="p-3 border-b border-zinc-200 bg-zinc-50 animate-in fade-in duration-150 space-y-2 text-xs">
-          <div className="flex items-center justify-between font-semibold text-zinc-800">
-            <span>Header / Navbar Layout</span>
-            <button
-              onClick={() => setShowHeaderSettings(false)}
-              className="text-zinc-400 hover:text-zinc-700"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            {[
-              { id: 'minimal-split', label: 'Minimal Split (Brand Left, Links Right)' },
-              { id: 'floating-pill', label: 'Floating Pill Dock (Modern SaaS)' },
-              { id: 'centered-brand', label: 'Centered Luxury Brand' },
-              { id: 'transparent', label: 'Transparent Hero Overlay' },
-              { id: 'full-width', label: 'Full Width Bordered' },
-            ].map((layout) => (
-              <button
-                key={layout.id}
-                onClick={() =>
-                  updateNavbar({ layout: layout.id as any })
-                }
-                className={`w-full text-left px-2 py-1.5 rounded text-xs transition ${
-                  doc.navbar?.layout === layout.id
-                    ? 'bg-zinc-900 text-white font-medium'
-                    : 'bg-white border border-zinc-200 text-zinc-700 hover:border-zinc-400'
-                }`}
-              >
-                {layout.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="pt-1 flex items-center justify-between text-zinc-600">
-            <span>Sticky Top Navbar</span>
-            <input
-              type="checkbox"
-              checked={doc.navbar.sticky}
-              onChange={(e) => updateNavbar({ sticky: e.target.checked })}
-              className="rounded text-zinc-900"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Footer Layout Chooser Popover */}
-      {showFooterSettings && doc.footer && (
-        <div className="p-3 border-b border-zinc-200 bg-zinc-50 animate-in fade-in duration-150 space-y-2 text-xs">
-          <div className="flex items-center justify-between font-semibold text-zinc-800">
-            <span>Footer Layout</span>
-            <button
-              onClick={() => setShowFooterSettings(false)}
-              className="text-zinc-400 hover:text-zinc-700"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            {[
-              { id: 'minimal', label: 'Minimal (Copyright + Simple Links)' },
-              { id: 'socials-centered', label: 'Centered Socials & Brand' },
-              { id: 'columns', label: 'Multi-Column Site Map' },
-            ].map((layout) => (
-              <button
-                key={layout.id}
-                onClick={() =>
-                  updateFooter({ layout: layout.id as any })
-                }
-                className={`w-full text-left px-2 py-1.5 rounded text-xs transition ${
-                  doc.footer?.layout === layout.id
-                    ? 'bg-zinc-900 text-white font-medium'
-                    : 'bg-white border border-zinc-200 text-zinc-700 hover:border-zinc-400'
-                }`}
-              >
-                {layout.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* 2. SECTIONS & BLOCKS SECTION */}
       <div className="p-3 border-b border-zinc-100 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+        <button
+          type="button"
+          onClick={() => {
+            if (currentSection) selectSection(currentSection.id)
+          }}
+          className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-zinc-800 transition cursor-pointer"
+          title="Select section to edit in right sidebar"
+        >
           <Layers className="w-3.5 h-3.5" />
           <span>Sections ({activePage.title})</span>
-        </div>
-        <button
-          onClick={() => setShowAddMenu(!showAddMenu)}
-          className="flex items-center gap-1 text-xs font-semibold bg-zinc-900 text-white px-2 py-1 rounded-md hover:bg-black transition cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add
         </button>
+        <div className="flex items-center gap-1">
+          {currentSection && (
+            <button
+              type="button"
+              onClick={() => selectSection(currentSection.id)}
+              className="p-1 rounded hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900 transition cursor-pointer"
+              title="Edit Section in Right Sidebar"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            onClick={() => setShowAddMenu(!showAddMenu)}
+            className="flex items-center gap-1 text-xs font-semibold bg-zinc-900 text-white px-2 py-1 rounded-md hover:bg-black transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add
+          </button>
+        </div>
       </div>
 
       {/* Add Block Palette */}

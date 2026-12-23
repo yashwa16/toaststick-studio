@@ -31,17 +31,17 @@ interface PublishModalProps {
 }
 
 export function PublishModal({ isOpen, onClose, onNavigateDashboard, onOpenPricing }: PublishModalProps) {
-  const { doc } = useEditorStore()
+  const { doc, activeSiteSlug } = useEditorStore()
   const { user, token, isAuthenticated, login, register, refreshUserCredits } = useAuthStore()
 
-  // Generate a clean default subdomain from the site title
-  const defaultSlug = doc.title
+  // Generate a clean default subdomain from the active site slug or site title
+  const defaultSlug = activeSiteSlug || (doc.title
     ? doc.title
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '-')
         .replace(/-+/g, '-')
         .replace(/^-|-$/g, '') || 'my-site'
-    : 'my-site'
+    : 'my-site')
 
   const [subdomain, setSubdomain] = useState(defaultSlug)
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register')

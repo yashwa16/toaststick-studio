@@ -110,9 +110,9 @@ export function App() {
     setIsAuthOpen(true)
   }
 
-  const handleOpenEditor = (doc?: DocumentAST) => {
+  const handleOpenEditor = (doc?: DocumentAST, siteId?: number | null, siteSlug?: string | null) => {
     if (doc) {
-      loadDoc(doc)
+      loadDoc(doc, { siteId: siteId ?? null, siteSlug: siteSlug ?? null })
     }
     setView('studio')
   }

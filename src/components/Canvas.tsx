@@ -80,9 +80,11 @@ function AutoResizeTextarea({
 }
 
 function CanvasNavbar() {
-  const { doc, activePageId, setActivePage, updateNavbar } = useEditorStore()
+  const { doc, activePageId, setActivePage, updateNavbar, selectedArea, selectArea } = useEditorStore()
   const nav = doc.navbar
   if (!nav || !nav.enabled) return null
+
+  const isHeaderSelected = selectedArea === 'header'
 
   const isFloatingPill = nav.layout === 'floating-pill'
   const isCenteredBrand = nav.layout === 'centered-brand'
@@ -101,26 +103,38 @@ function CanvasNavbar() {
 
   return (
     <header
-      className={`mb-8 transition-all select-none group/nav relative ${
+      onClick={(e) => {
+        e.stopPropagation()
+        selectArea('header')
+      }}
+      className={`mb-8 transition-all select-none group/nav relative cursor-pointer rounded-lg ${
+        isHeaderSelected ? 'ring-2 ring-blue-500/80 ring-offset-2' : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300'
+      } ${
+        nav.sticky ? 'sticky -top-6 z-20' : ''
+      } ${
         isFloatingPill
-          ? 'py-2 px-4 rounded-full bg-white/80 backdrop-blur-md border border-zinc-200/80 shadow-xs flex items-center justify-between mx-auto max-w-lg'
+          ? 'py-2 px-4 rounded-full bg-white/80 backdrop-blur-md border border-zinc-200/80 shadow-xs flex items-center justify-between flex-wrap gap-3 mx-auto max-w-lg'
           : isCenteredBrand
           ? 'py-4 border-b border-zinc-100 flex flex-col items-center gap-3 text-center'
           : isFullWidth
-          ? 'py-3.5 px-4 border-b border-zinc-200 flex items-center justify-between -mx-8 sm:-mx-12 -mt-8 sm:-mt-12 mb-8 bg-white/50 backdrop-blur-xs'
+          ? 'py-3.5 px-4 border-b border-zinc-200 flex items-center justify-between flex-wrap gap-3 -mx-8 sm:-mx-12 -mt-8 sm:-mt-12 mb-8 backdrop-blur-xs'
           : isTransparent
-          ? 'py-3 flex items-center justify-between bg-transparent'
-          : 'py-3 border-b border-zinc-100 flex items-center justify-between'
+          ? 'py-3 flex items-center justify-between flex-wrap gap-3 bg-transparent'
+          : 'py-3 border-b border-zinc-100 flex items-center justify-between flex-wrap gap-3'
       }`}
+      style={{
+        backgroundColor: !isFloatingPill && !isTransparent && nav.sticky ? doc.theme.backgroundColor : undefined,
+      }}
     >
       {/* Brand Title / Logo */}
-      <div className={`flex items-center gap-2 ${isCenteredBrand ? 'justify-center' : ''}`}>
+      <div className={`flex items-center gap-2 min-w-0 max-w-full ${isCenteredBrand ? 'justify-center' : ''}`}>
         <input
           type="text"
           value={nav.brandText}
+          size={Math.max((nav.brandText || '').length, 8)}
           onChange={(e) => updateNavbar({ brandText: e.target.value })}
           placeholder="Brand Title"
-          className="font-bold text-sm tracking-tight bg-transparent border-none outline-none hover:bg-zinc-100/50 focus:bg-white focus:ring-1 focus:ring-purple-400 px-1 py-0.5 rounded cursor-text transition"
+          className="font-bold text-sm tracking-tight bg-transparent border-none outline-none hover:bg-zinc-100/50 focus:bg-white focus:ring-1 focus:ring-purple-400 px-1 py-0.5 rounded cursor-text transition min-w-0 max-w-full"
           style={{
             color: doc.theme.textColor,
             fontFamily: `var(--font-${doc.theme.fontFamily})`,
@@ -129,7 +143,7 @@ function CanvasNavbar() {
       </div>
 
       {/* Navigation Links */}
-      <nav className={`flex items-center gap-4 ${isCenteredBrand ? 'justify-center flex-wrap' : ''}`}>
+      <nav className={`flex items-center flex-wrap gap-3 sm:gap-4 ${isCenteredBrand ? 'justify-center' : ''}`}>
         {links.map((link) => {
           const isCurrentActive =
             (link.pageId && link.pageId === activePageId) ||
@@ -149,9 +163,13 @@ function CanvasNavbar() {
               }}
               className={`text-xs transition px-1.5 py-0.5 rounded cursor-pointer ${
                 isCurrentActive
-                  ? 'font-bold text-zinc-900 border-b-2 border-zinc-900'
-                  : 'text-zinc-500 hover:text-zinc-900 font-medium'
+                  ? 'font-bold border-b-2'
+                  : 'opacity-70 hover:opacity-100 font-medium'
               }`}
+              style={{
+                color: doc.theme.textColor,
+                borderColor: isCurrentActive ? doc.theme.textColor : undefined,
+              }}
             >
               {link.label}
             </button>
@@ -178,9 +196,11 @@ function CanvasNavbar() {
 }
 
 function CanvasFooter() {
-  const { doc, setActivePage, updateFooter } = useEditorStore()
+  const { doc, setActivePage, updateFooter, selectedArea, selectArea } = useEditorStore()
   const footer = doc.footer
   if (!footer || !footer.enabled) return null
+
+  const isFooterSelected = selectedArea === 'footer'
 
   const isSocialsCentered = footer.layout === 'socials-centered'
   const isColumns = footer.layout === 'columns'
@@ -197,7 +217,13 @@ function CanvasFooter() {
 
   return (
     <footer
-      className={`mt-14 pt-8 border-t border-zinc-200/80 transition-all select-none group/footer relative ${
+      onClick={(e) => {
+        e.stopPropagation()
+        selectArea('footer')
+      }}
+      className={`mt-14 pt-8 border-t border-zinc-200/80 transition-all select-none group/footer relative cursor-pointer rounded-lg ${
+        isFooterSelected ? 'ring-2 ring-blue-500/80 ring-offset-2' : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300'
+      } ${
         isSocialsCentered
           ? 'text-center flex flex-col items-center gap-4'
           : isColumns
@@ -207,10 +233,10 @@ function CanvasFooter() {
     >
       {isSocialsCentered ? (
         <>
-          <div className="font-bold text-xs tracking-wider uppercase text-zinc-400">
+          <div className="font-bold text-xs tracking-wider uppercase opacity-60" style={{ color: doc.theme.textColor }}>
             {doc.navbar?.brandText || doc.title}
           </div>
-          <div className="flex items-center gap-4 text-zinc-500 flex-wrap justify-center">
+          <div className="flex items-center gap-4 opacity-75 flex-wrap justify-center" style={{ color: doc.theme.textColor }}>
             {(footer.socials && footer.socials.length > 0
               ? footer.socials
               : [
@@ -225,7 +251,8 @@ function CanvasFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.preventDefault()}
-                  className="text-xs capitalize hover:text-zinc-900 cursor-pointer"
+                  className="text-xs capitalize hover:opacity-100 cursor-pointer"
+                  style={{ color: doc.theme.textColor }}
                 >
                   {soc.platform === 'twitter' ? 'X / Twitter' : soc.platform}
                 </a>
@@ -238,22 +265,23 @@ function CanvasFooter() {
               type="text"
               value={footer.copyrightText}
               onChange={(e) => updateFooter({ copyrightText: e.target.value })}
-              className="text-center text-xs text-zinc-400 bg-transparent border-none outline-none hover:bg-zinc-100/50 px-2 py-0.5 rounded cursor-text w-full max-w-sm"
+              className="text-center text-xs opacity-60 bg-transparent border-none outline-none hover:bg-zinc-100/50 px-2 py-0.5 rounded cursor-text w-full max-w-sm"
+              style={{ color: doc.theme.textColor }}
             />
           </div>
         </>
       ) : isColumns ? (
         <>
-          <div className="space-y-2">
-            <div className="font-bold text-xs text-zinc-800">
+          <div className="space-y-2" style={{ color: doc.theme.textColor }}>
+            <div className="font-bold text-xs">
               {doc.navbar?.brandText || doc.title}
             </div>
-            <p className="text-[11px] text-zinc-500 max-w-xs leading-relaxed">
+            <p className="text-[11px] opacity-70 max-w-xs leading-relaxed">
               {doc.description || 'Modern website crafted with Toaststick.'}
             </p>
           </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="font-bold text-[11px] uppercase tracking-wider text-zinc-400">Pages</div>
+          <div className="space-y-1.5 text-xs" style={{ color: doc.theme.textColor }}>
+            <div className="font-bold text-[11px] uppercase tracking-wider opacity-55">Pages</div>
             <div className="flex flex-col gap-1">
               {links.map((link) => (
                 <button
@@ -262,20 +290,22 @@ function CanvasFooter() {
                     const target = doc.pages?.find((p) => p.id === link.pageId || p.slug === link.url)
                     if (target) setActivePage(target.id)
                   }}
-                  className="text-left text-zinc-600 hover:text-zinc-900 transition"
+                  className="text-left opacity-75 hover:opacity-100 transition cursor-pointer"
+                  style={{ color: doc.theme.textColor }}
                 >
                   {link.label}
                 </button>
               ))}
             </div>
           </div>
-          <div className="space-y-2 text-xs">
-            <div className="font-bold text-[11px] uppercase tracking-wider text-zinc-400">Copyright</div>
+          <div className="space-y-2 text-xs" style={{ color: doc.theme.textColor }}>
+            <div className="font-bold text-[11px] uppercase tracking-wider opacity-55">Copyright</div>
             <input
               type="text"
               value={footer.copyrightText}
               onChange={(e) => updateFooter({ copyrightText: e.target.value })}
-              className="text-xs text-zinc-500 bg-transparent border-none outline-none hover:bg-zinc-100/50 px-1 py-0.5 rounded cursor-text w-full"
+              className="text-xs opacity-65 bg-transparent border-none outline-none hover:bg-zinc-100/50 px-1 py-0.5 rounded cursor-text w-full"
+              style={{ color: doc.theme.textColor }}
             />
           </div>
         </>
@@ -286,7 +316,8 @@ function CanvasFooter() {
               type="text"
               value={footer.copyrightText}
               onChange={(e) => updateFooter({ copyrightText: e.target.value })}
-              className="text-xs text-zinc-400 bg-transparent border-none outline-none hover:bg-zinc-100/50 px-1 py-0.5 rounded cursor-text"
+              className="text-xs opacity-65 bg-transparent border-none outline-none hover:bg-zinc-100/50 px-1 py-0.5 rounded cursor-text"
+              style={{ color: doc.theme.textColor }}
             />
           </div>
           <div className="flex items-center gap-3">
@@ -297,7 +328,8 @@ function CanvasFooter() {
                   const target = doc.pages?.find((p) => p.id === link.pageId || p.slug === link.url)
                   if (target) setActivePage(target.id)
                 }}
-                className="text-xs text-zinc-500 hover:text-zinc-900 transition cursor-pointer"
+                className="text-xs opacity-70 hover:opacity-100 transition cursor-pointer"
+                style={{ color: doc.theme.textColor }}
               >
                 {link.label}
               </button>
@@ -320,7 +352,10 @@ export function Canvas() {
     getActiveSections,
     viewport,
     selectedBlockId,
+    selectedSectionId,
     selectBlock,
+    selectSection,
+    selectArea,
     updateBlock,
     removeBlock,
     moveBlock,
@@ -334,7 +369,11 @@ export function Canvas() {
 
   return (
     <main
-      onClick={() => selectBlock(null)}
+      onClick={() => {
+        selectBlock(null)
+        selectSection(null)
+        selectArea(null)
+      }}
       className="flex-1 bg-zinc-100/70 p-6 pb-36 overflow-y-auto flex justify-center items-start cursor-default"
     >
       <div
@@ -345,12 +384,35 @@ export function Canvas() {
         style={{
           backgroundColor: doc.theme.backgroundColor,
           color: doc.theme.textColor,
+          fontFamily: `var(--font-${doc.theme.fontFamily})`,
         }}
       >
         {/* Dynamic Header / Navbar */}
         <CanvasNavbar />
 
-        <div className="space-y-6">
+        <div
+          onClick={(e) => {
+            e.stopPropagation()
+            if (currentSection) selectSection(currentSection.id)
+          }}
+          className={`space-y-6 rounded-xl transition-all relative ${
+            currentSection && selectedSectionId === currentSection.id
+              ? 'ring-2 ring-purple-500/70 ring-offset-2'
+              : ''
+          } ${
+            currentSection?.paddingY === 'sm'
+              ? 'py-4 px-4'
+              : currentSection?.paddingY === 'md'
+              ? 'py-8 px-6'
+              : currentSection?.paddingY === 'lg'
+              ? 'py-12 px-8'
+              : ''
+          }`}
+          style={{
+            backgroundColor: currentSection?.backgroundColor || undefined,
+            color: currentSection?.textColor || undefined,
+          }}
+        >
           {blocks.map((block, index) => {
             const isSelected = selectedBlockId === block.id
             const isFirst = index === 0
@@ -583,6 +645,7 @@ function renderBlock(
       return (
         <FormBlockRenderer
           block={block}
+          theme={theme}
           isSelected={isSelected}
           onUpdate={onUpdate as (u: Partial<FormBlock>) => void}
         />
@@ -624,7 +687,8 @@ function HeadingBlockRenderer({
         value={block.text}
         onChange={(text) => onUpdate({ text })}
         placeholder="Type your heading..."
-        className={`${alignClass} ${sizeClass} text-zinc-900 placeholder:text-zinc-300 font-sans leading-tight`}
+        className={`${alignClass} ${sizeClass} placeholder:text-zinc-300 leading-tight`}
+        style={{ color: block.color || undefined }}
       />
     </div>
   )
@@ -662,7 +726,8 @@ function TextBlockRenderer({
         value={block.content}
         onChange={(content) => onUpdate({ content })}
         placeholder="Type your text content here..."
-        className={`${alignClass} ${sizeClass} leading-relaxed text-zinc-700 placeholder:text-zinc-300 font-sans`}
+        className={`${alignClass} ${sizeClass} leading-relaxed placeholder:text-zinc-300 opacity-85`}
+        style={{ color: block.color || undefined }}
       />
     </div>
   )
@@ -689,10 +754,33 @@ function ButtonBlockRenderer({
   }
   const radius = radiusMap[theme.borderRadius] || 'rounded-md'
 
-  let btnStyle = 'bg-zinc-900 text-white'
-  if (block.variant === 'secondary') btnStyle = 'bg-blue-600 text-white'
-  if (block.variant === 'outline')
-    btnStyle = 'border-2 border-zinc-900 text-zinc-900 bg-transparent'
+  const isLightColor = (hex: string) => {
+    const clean = hex?.replace('#', '') || ''
+    if (clean.length !== 6) return false
+    const r = parseInt(clean.slice(0, 2), 16)
+    const g = parseInt(clean.slice(2, 4), 16)
+    const b = parseInt(clean.slice(4, 6), 16)
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.65
+  }
+
+  let btnStyle = 'text-white'
+  let inlineStyle: React.CSSProperties = {
+    backgroundColor: theme.primaryColor || '#18181b',
+    color: isLightColor(theme.primaryColor || '#18181b') ? '#18181b' : '#ffffff',
+  }
+  if (block.variant === 'secondary') {
+    inlineStyle = {
+      backgroundColor: theme.accentColor || '#2563eb',
+      color: isLightColor(theme.accentColor || '#2563eb') ? '#18181b' : '#ffffff',
+    }
+  }
+  if (block.variant === 'outline') {
+    btnStyle = 'border-2 bg-transparent'
+    inlineStyle = {
+      borderColor: theme.primaryColor || '#18181b',
+      color: theme.primaryColor || theme.textColor || '#18181b',
+    }
+  }
 
   const containerAlign =
     block.align === 'center'
@@ -705,6 +793,7 @@ function ButtonBlockRenderer({
     <div className={`flex flex-col ${containerAlign} space-y-2`}>
       <div
         className={`inline-flex items-center px-5 py-2.5 text-sm font-semibold shadow-xs ${radius} ${btnStyle} transition-all`}
+        style={inlineStyle}
       >
         <input
           type="text"
@@ -1046,14 +1135,40 @@ function SpacerBlockRenderer({
 /** Form block with editable submit label */
 function FormBlockRenderer({
   block,
+  theme,
   onUpdate,
 }: {
   block: FormBlock
+  theme: any
   isSelected: boolean
   onUpdate: (updates: Partial<FormBlock>) => void
 }) {
+  const radiusMap: Record<string, string> = {
+    none: 'rounded-none',
+    sm: 'rounded-sm',
+    md: 'rounded-md',
+    lg: 'rounded-lg',
+    full: 'rounded-2xl',
+  }
+  const inputRadiusMap: Record<string, string> = {
+    none: 'rounded-none',
+    sm: 'rounded-sm',
+    md: 'rounded-md',
+    lg: 'rounded-lg',
+    full: 'rounded-full',
+  }
+  const cardRadius = radiusMap[theme?.borderRadius] || 'rounded-xl'
+  const inputRadius = inputRadiusMap[theme?.borderRadius] || 'rounded-lg'
+
+  const alignClass =
+    block.align === 'left'
+      ? 'mr-auto'
+      : block.align === 'right'
+      ? 'ml-auto'
+      : 'mx-auto'
+
   return (
-    <div className="border border-zinc-200 rounded-xl p-6 bg-zinc-50/60 max-w-md mx-auto space-y-4">
+    <div className={`border border-zinc-200 ${cardRadius} p-6 bg-zinc-50/60 max-w-md w-full ${alignClass} space-y-4`}>
       {block.fields.map((f) => (
         <div key={f.id} className="space-y-1">
           <label className="block text-xs font-semibold text-zinc-700">{f.label}</label>
@@ -1062,21 +1177,24 @@ function FormBlockRenderer({
               rows={2}
               placeholder={f.placeholder}
               disabled
-              className="w-full text-xs p-2.5 rounded-lg border border-zinc-200 bg-white"
+              className={`w-full text-xs p-2.5 ${cardRadius} border border-zinc-200 bg-white`}
             />
           ) : (
             <input
               type={f.type}
               placeholder={f.placeholder}
               disabled
-              className="w-full text-xs p-2.5 rounded-lg border border-zinc-200 bg-white"
+              className={`w-full text-xs p-2.5 ${inputRadius} border border-zinc-200 bg-white`}
             />
           )}
         </div>
       ))}
 
       <div className="pt-2">
-        <div className="w-full py-2.5 bg-zinc-900 text-white rounded-lg text-xs font-semibold text-center flex items-center justify-center">
+        <div
+          className={`w-full py-2.5 text-white ${inputRadius} text-xs font-semibold text-center flex items-center justify-center`}
+          style={{ backgroundColor: theme?.primaryColor || '#18181b' }}
+        >
           <input
             type="text"
             value={block.submitLabel}

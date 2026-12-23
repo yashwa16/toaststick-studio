@@ -26,11 +26,44 @@ export function compileToStaticHTML(
           : doc.pages.find((p) => p.isHome)) || doc.pages[0]
       : null
 
+  const isHomePage = !targetPage || targetPage.isHome || targetPage.slug === '/' || targetPage.slug === ''
+  const resolveHref = (rawUrl: string): string => {
+    if (!rawUrl) return '#'
+    if (
+      rawUrl.startsWith('http://') ||
+      rawUrl.startsWith('https://') ||
+      rawUrl.startsWith('mailto:') ||
+      rawUrl.startsWith('tel:') ||
+      rawUrl.startsWith('#')
+    ) {
+      return rawUrl
+    }
+
+    const normalized = rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`
+    const matchedPage = doc.pages?.find(
+      (p) => p.slug === rawUrl || p.slug === normalized || `/${p.slug.replace(/^\/+/, '')}` === normalized
+    )
+
+    if (matchedPage) {
+      const clean = matchedPage.slug.replace(/^\/+|\/+$/g, '')
+      if (matchedPage.isHome || !clean) {
+        return isHomePage ? 'index.html' : '../index.html'
+      }
+      return isHomePage ? `${clean}/index.html` : `../${clean}/index.html`
+    }
+
+    if (normalized === '/') {
+      return isHomePage ? 'index.html' : '../index.html'
+    }
+
+    return rawUrl
+  }
+
   const sectionsToRender = targetPage ? targetPage.sections : doc.sections
 
-  const navbarHTML = renderNavbar(doc)
-  const sectionsHTML = sectionsToRender.map((s) => renderSection(s, slug)).join('\n')
-  const footerHTML = renderFooter(doc)
+  const navbarHTML = renderNavbar(doc, resolveHref)
+  const sectionsHTML = sectionsToRender.map((s) => renderSection(s, slug, resolveHref)).join('\n')
+  const footerHTML = renderFooter(doc, resolveHref)
 
   const hasForm = sectionsToRender.some((s) =>
     s.containers.some((c) => c.blocks.some((b) => b.type === 'form'))
@@ -94,9 +127,13 @@ export function compileToStaticHTML(
   <title>${escapeHTML(doc.title)}</title>
   <meta name="description" content="${escapeHTML(doc.description)}">
   ${doc.favicon ? `<link rel="icon" href="${escapeHTML(doc.favicon)}">` : ''}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     /* CSS Reset & System Fallbacks */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { overflow-x: clip; }
     body {
       font-family: var(--font-stack, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
       background-color: var(--bg-color, #ffffff);
@@ -106,14 +143,25 @@ export function compileToStaticHTML(
     }
     img { max-width: 100%; height: auto; display: block; }
     a { color: inherit; text-decoration: none; }
+    h1, h2, h3, h4, p { overflow-wrap: break-word; }
     
     /* Layout Containers */
-    .page-wrapper { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; min-height: 100vh; }
-    .section-block { margin-bottom: 3rem; }
+    .page-wrapper { max-width: 780px; width: 100%; margin: 0 auto; padding: 3rem; min-height: 100vh; }
+    .section-block { margin-bottom: 1.5rem; }
     .container-stack { display: flex; flex-direction: column; gap: 1.5rem; }
-    .container-columns-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; align-items: start; }
-    .container-columns-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; align-items: start; }
+    .container-columns-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+    .container-columns-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
     
+    /* Typography */
+    h1 { font-size: 2.25rem; font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; }
+    h2 { font-size: 1.875rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.25; }
+    h3 { font-size: 1.5rem; font-weight: 700; line-height: 1.3; }
+    h4 { font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+    .text-sm { font-size: 0.875rem; line-height: 1.625; opacity: 0.85; }
+    .text-base { font-size: 1rem; line-height: 1.625; opacity: 0.85; }
+    .text-lg { font-size: 1.125rem; line-height: 1.625; opacity: 0.85; }
+    .text-xl { font-size: 1.25rem; line-height: 1.625; opacity: 0.85; }
+
     /* Elements */
     .text-center { text-align: center; }
     .text-left { text-align: left; }
@@ -124,7 +172,9 @@ export function compileToStaticHTML(
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 0.75rem 1.75rem;
+      max-width: 100%;
+      padding: 0.625rem 1.25rem;
+      font-size: 0.875rem;
       font-weight: 600;
       border-radius: var(--radius, 0.5rem);
       transition: all 0.2s ease;
@@ -137,17 +187,18 @@ export function compileToStaticHTML(
     .btn-sm { padding: 0.45rem 1rem; font-size: 0.8125rem; }
     
     /* Header / Navbar Styles */
-    .site-header { margin-bottom: 2.5rem; }
-    .header-sticky { position: sticky; top: 0; z-index: 50; }
-    .header-inner { display: flex; align-items: center; justify-content: space-between; }
+    .site-header { margin-bottom: 2rem; }
+    .header-sticky { position: sticky; top: 0; z-index: 50; background-color: var(--bg-color, #ffffff); padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .header-floating-pill.header-sticky { top: 1rem; background: rgba(255, 255, 255, 0.85); }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem 1rem; }
     .header-brand { font-weight: 700; font-size: 1.125rem; text-decoration: none; color: inherit; }
-    .header-nav { display: flex; align-items: center; gap: 1.25rem; }
+    .header-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
     .nav-link { font-size: 0.875rem; color: inherit; opacity: 0.75; text-decoration: none; transition: opacity 0.2s; }
     .nav-link:hover { opacity: 1; }
     .nav-cta { margin-left: 0.5rem; }
 
     /* Minimal Split */
-    .header-minimal-split { padding-bottom: 1rem; border-bottom: 1px solid rgba(0,0,0,0.08); }
+    .header-minimal-split { padding-bottom: 1rem; border-bottom: 1px solid rgba(128,128,128,0.3); }
 
     /* Floating Pill */
     .header-floating-pill {
@@ -157,38 +208,71 @@ export function compileToStaticHTML(
       padding: 0.6rem 1.25rem;
       border-radius: 9999px;
       background: rgba(255, 255, 255, 0.85);
+      color: #18181b;
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(0,0,0,0.1);
+      border: 1px solid rgba(128,128,128,0.25);
       box-shadow: 0 4px 20px rgba(0,0,0,0.04);
     }
 
     /* Centered Brand */
     .header-centered-brand .header-inner { flex-direction: column; gap: 1rem; text-align: center; }
-    .header-centered-brand { padding-bottom: 1.5rem; border-bottom: 1px solid rgba(0,0,0,0.08); }
+    .header-centered-brand { padding-bottom: 1.5rem; border-bottom: 1px solid rgba(128,128,128,0.3); }
 
     /* Full Width */
-    .header-full-width { padding: 1rem 0; border-bottom: 1px solid rgba(0,0,0,0.1); }
+    .header-full-width { padding: 1rem 0; border-bottom: 1px solid rgba(128,128,128,0.3); }
 
     /* Footer Styles */
-    .site-footer { margin-top: 4rem; padding-top: 2rem; border-top: 1px solid rgba(0,0,0,0.08); }
-    .footer-minimal { display: flex; align-items: center; justify-content: space-between; font-size: 0.8125rem; opacity: 0.7; }
-    .footer-minimal .footer-links { display: flex; gap: 1rem; }
+    .site-footer { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid rgba(128,128,128,0.3); }
+    .footer-minimal { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem 1rem; font-size: 0.8125rem; opacity: 0.75; }
+    .footer-minimal .footer-links { display: flex; flex-wrap: wrap; gap: 1rem; }
     .footer-socials-centered { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
-    .footer-socials { display: flex; gap: 1rem; font-size: 0.875rem; opacity: 0.8; }
-    .footer-copyright { font-size: 0.8125rem; opacity: 0.6; }
-    .footer-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; font-size: 0.875rem; }
-    .footer-heading { font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.5; margin-bottom: 0.75rem; }
+    .footer-socials { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; font-size: 0.875rem; opacity: 0.8; }
+    .footer-copyright { font-size: 0.8125rem; opacity: 0.65; }
+    .footer-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; font-size: 0.875rem; }
+    .footer-heading { font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.55; margin-bottom: 0.75rem; }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 768px) {
+      .page-wrapper { padding: 2rem 1.25rem; }
+      .container-columns-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .page-wrapper { padding: 1.5rem 1rem; }
+      h1 { font-size: 1.875rem; }
+      h2 { font-size: 1.5rem; }
+      h3 { font-size: 1.25rem; }
+      h4 { font-size: 1.125rem; }
+      .container-columns-2, .container-columns-3, .footer-columns { grid-template-columns: minmax(0, 1fr); }
+      .header-inner { flex-direction: column; align-items: flex-start; }
+      .header-centered-brand .header-inner { align-items: center; }
+      .header-nav { width: 100%; }
+      .footer-minimal { flex-direction: column; align-items: flex-start; }
+      .contact-form { padding: 1.25rem; }
+    }
 
     /* Form */
-    .contact-form { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 500px; margin: 0 auto; }
+    .contact-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      width: 100%;
+      max-width: 28rem;
+      margin: 0 auto;
+      padding: 1.5rem;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: var(--radius, 0.5rem);
+      background: rgba(0, 0, 0, 0.02);
+    }
     .form-group { display: flex; flex-direction: column; gap: 0.25rem; }
-    .form-label { font-size: 0.875rem; font-weight: 500; }
+    .form-label { font-size: 0.75rem; font-weight: 600; opacity: 0.85; }
     .form-input, .form-textarea {
-      padding: 0.75rem;
-      border: 1px solid #d1d5db;
+      padding: 0.625rem;
+      border: 1px solid rgba(0, 0, 0, 0.15);
       border-radius: var(--radius, 0.375rem);
       font-family: inherit;
-      font-size: 1rem;
+      font-size: 0.75rem;
+      background: #ffffff;
+      color: #18181b;
     }
     .form-input:focus, .form-textarea:focus { outline: 2px solid var(--primary-color, #000); }
     
@@ -214,7 +298,7 @@ ${formScript}
 </html>`
 }
 
-function renderNavbar(doc: DocumentAST): string {
+function renderNavbar(doc: DocumentAST, resolveHref: (url: string) => string): string {
   const nav = doc.navbar
   if (!nav || !nav.enabled) return ''
 
@@ -233,18 +317,18 @@ function renderNavbar(doc: DocumentAST): string {
   const linksHTML = links
     .map(
       (l) =>
-        `<a href="${escapeHTML(l.url)}" class="nav-link">${escapeHTML(l.label)}</a>`
+        `<a href="${escapeHTML(resolveHref(l.url))}" class="nav-link">${escapeHTML(l.label)}</a>`
     )
     .join('\n        ')
 
   const ctaHTML = nav.ctaButton?.enabled
-    ? `<a href="${escapeHTML(nav.ctaButton.url)}" class="btn btn-${nav.ctaButton.variant || 'primary'} btn-sm nav-cta">${escapeHTML(nav.ctaButton.label)}</a>`
+    ? `<a href="${escapeHTML(resolveHref(nav.ctaButton.url))}" class="btn btn-${nav.ctaButton.variant || 'primary'} btn-sm nav-cta">${escapeHTML(nav.ctaButton.label)}</a>`
     : ''
 
   return `  <!-- Site Header / Navbar (${layout}) -->
   <header class="site-header header-${layout}${nav.sticky ? ' header-sticky' : ''}">
     <div class="header-inner">
-      <a href="/" class="header-brand">${brand}</a>
+      <a href="${escapeHTML(resolveHref('/'))}" class="header-brand">${brand}</a>
       <nav class="header-nav">
         ${linksHTML}
         ${ctaHTML}
@@ -253,7 +337,7 @@ function renderNavbar(doc: DocumentAST): string {
   </header>`
 }
 
-function renderFooter(doc: DocumentAST): string {
+function renderFooter(doc: DocumentAST, resolveHref: (url: string) => string): string {
   const footer = doc.footer
   if (!footer || !footer.enabled) return ''
 
@@ -302,7 +386,7 @@ function renderFooter(doc: DocumentAST): string {
 
   if (layout === 'columns') {
     const linksHTML = links
-      .map((l) => `<a href="${escapeHTML(l.url)}">${escapeHTML(l.label)}</a>`)
+      .map((l) => `<a href="${escapeHTML(resolveHref(l.url))}">${escapeHTML(l.label)}</a>`)
       .join('<br>')
 
     return `  <!-- Site Footer (columns) -->
@@ -326,7 +410,7 @@ function renderFooter(doc: DocumentAST): string {
 
   // Default: minimal
   const linksHTML = links
-    .map((l) => `<a href="${escapeHTML(l.url)}" class="footer-link">${escapeHTML(l.label)}</a>`)
+    .map((l) => `<a href="${escapeHTML(resolveHref(l.url))}" class="footer-link">${escapeHTML(l.label)}</a>`)
     .join(' ')
 
   return `  <!-- Site Footer (minimal) -->
@@ -364,18 +448,32 @@ function generateThemeCSS(theme: Theme): string {
   }`
 }
 
-function renderSection(section: Section, slug?: string): string {
-  const containersHTML = section.containers.map((c) => renderContainer(c, slug)).join('\n')
-  return `<section id="${escapeHTML(section.slug)}" class="section-block">\n${containersHTML}\n</section>`
+function renderSection(section: Section, slug: string | undefined, resolveHref: (url: string) => string): string {
+  const containersHTML = section.containers.map((c) => renderContainer(c, slug, resolveHref)).join('\n')
+  const padMap: Record<string, string> = {
+    none: '0',
+    sm: '1rem 1.25rem',
+    md: '2rem 1.5rem',
+    lg: '3rem 2rem',
+  }
+  const styles: string[] = []
+  if (section.backgroundColor) styles.push(`background-color: ${section.backgroundColor}`)
+  if (section.textColor) styles.push(`color: ${section.textColor}`)
+  if (section.paddingY && section.paddingY !== 'none') {
+    styles.push(`padding: ${padMap[section.paddingY] || '0'}`)
+    styles.push('border-radius: var(--radius, 0.75rem)')
+  }
+  const styleAttr = styles.length > 0 ? ` style="${styles.join('; ')};"` : ''
+  return `<section id="${escapeHTML(section.slug)}" class="section-block"${styleAttr}>\n${containersHTML}\n</section>`
 }
 
-function renderContainer(container: Container, slug?: string): string {
+function renderContainer(container: Container, slug: string | undefined, resolveHref: (url: string) => string): string {
   const layoutClass = `container-${container.layout}`
-  const blocksHTML = container.blocks.map((b) => renderBlock(b, slug)).join('\n')
+  const blocksHTML = container.blocks.map((b) => renderBlock(b, slug, resolveHref)).join('\n')
   return `  <div class="${layoutClass}">\n${blocksHTML}\n  </div>`
 }
 
-function renderBlock(block: Block, slug?: string): string {
+function renderBlock(block: Block, slug: string | undefined, resolveHref: (url: string) => string): string {
   const alignClass = `text-${block.align}`
   const custom = block.customClasses ? ` ${block.customClasses}` : ''
 
@@ -391,7 +489,7 @@ function renderBlock(block: Block, slug?: string): string {
     }
     case 'button': {
       return `    <div class="${alignClass}">
-      <a href="${escapeHTML(block.url)}" target="${block.target}" class="btn btn-${block.variant} btn-${block.size}${custom}">
+      <a href="${escapeHTML(resolveHref(block.url))}" target="${block.target}" class="btn btn-${block.variant} btn-${block.size}${custom}">
         ${escapeHTML(block.label)}
       </a>
     </div>`
@@ -429,7 +527,14 @@ function renderBlock(block: Block, slug?: string): string {
         })
         .join('\n')
 
-      return `    <form class="contact-form" data-success="${escapeHTML(block.successMessage)}">
+      const formAlignStyle =
+        block.align === 'left'
+          ? ' style="margin-left: 0; margin-right: auto;"'
+          : block.align === 'right'
+          ? ' style="margin-left: auto; margin-right: 0;"'
+          : ''
+
+      return `    <form class="contact-form"${formAlignStyle} data-success="${escapeHTML(block.successMessage)}">
       <input type="hidden" name="site_slug" value="${escapeHTML(slug || '')}">
 ${fieldsHTML}
       <button type="submit" class="btn btn-primary" style="margin-top: 0.5rem;">

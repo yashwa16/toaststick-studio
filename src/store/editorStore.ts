@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { compileSiteToFiles, compileToStaticHTML } from '../compiler'
+import { apiUrl } from '../config/api'
 import type {
   Block,
   DocumentAST,
@@ -263,17 +265,49 @@ const defaultStarterDoc: DocumentAST = normalizeDoc({
   sections: [],
 })
 
+const DRAFT_STORAGE_KEY = 'toaststick_studio_draft'
+
+function loadSavedDraft(): { doc: DocumentAST; siteId: number | null; siteSlug: string | null } {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed?.doc) {
+        return {
+          doc: normalizeDoc(parsed.doc as DocumentAST),
+          siteId: typeof parsed.siteId === 'number' ? parsed.siteId : null,
+          siteSlug: typeof parsed.siteSlug === 'string' ? parsed.siteSlug : null,
+        }
+      }
+    }
+  } catch {
+    // ignore invalid localStorage draft
+  }
+  return { doc: defaultStarterDoc, siteId: null, siteSlug: null }
+}
+
+const initialDraft = loadSavedDraft()
+
 interface EditorState {
   doc: DocumentAST
   past: DocumentAST[]
   future: DocumentAST[]
   selectedBlockId: string | null
+  selectedSectionId: string | null
+  selectedArea: 'header' | 'footer' | null
   activePageId: string
   viewport: 'desktop' | 'mobile'
+  activeSiteId: number | null
+  activeSiteSlug: string | null
+  isDirty: boolean
+  isSaving: boolean
+  lastSavedAt: string | null
 
   // Viewport & Selection
   setViewport: (viewport: 'desktop' | 'mobile') => void
   selectBlock: (id: string | null) => void
+  selectSection: (id: string | null) => void
+  selectArea: (area: 'header' | 'footer' | null) => void
   setActivePage: (pageId: string) => void
 
   // Multi-Page Management
@@ -284,6 +318,7 @@ interface EditorState {
   // Header / Navbar & Footer Customization
   updateNavbar: (updates: Partial<Navbar>) => void
   updateFooter: (updates: Partial<Footer>) => void
+  updateSection: (sectionId: string, updates: Partial<Section>) => void
 
   // Theme & Block Mutations (with Undo/Redo)
   updateTheme: (theme: Partial<Theme>) => void
@@ -295,7 +330,8 @@ interface EditorState {
 
   undo: () => void
   redo: () => void
-  loadDoc: (doc: DocumentAST) => void
+  loadDoc: (doc: DocumentAST, meta?: { siteId?: number | null; siteSlug?: string | null }) => void
+  saveSite: (token: string | null) => Promise<{ success: boolean; message?: string }>
 
   // Helper getters
   getActivePage: () => Page
@@ -303,15 +339,39 @@ interface EditorState {
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
-  doc: defaultStarterDoc,
+  doc: initialDraft.doc,
   past: [],
   future: [],
-  selectedBlockId: 'b-head',
-  activePageId: 'page-home',
+  selectedBlockId: null,
+  selectedSectionId: null,
+  selectedArea: null,
+  activePageId: initialDraft.doc.pages?.[0]?.id || 'page-home',
   viewport: 'desktop',
+  activeSiteId: initialDraft.siteId,
+  activeSiteSlug: initialDraft.siteSlug,
+  isDirty: false,
+  isSaving: false,
+  lastSavedAt: null,
 
   setViewport: (viewport) => set({ viewport }),
-  selectBlock: (id) => set({ selectedBlockId: id }),
+  selectBlock: (id) =>
+    set({
+      selectedBlockId: id,
+      selectedSectionId: id ? null : get().selectedSectionId,
+      selectedArea: id ? null : get().selectedArea,
+    }),
+  selectSection: (id) =>
+    set({
+      selectedSectionId: id,
+      selectedBlockId: null,
+      selectedArea: id ? null : get().selectedArea,
+    }),
+  selectArea: (area) =>
+    set({
+      selectedArea: area,
+      selectedBlockId: null,
+      selectedSectionId: null,
+    }),
 
   setActivePage: (pageId) => {
     const { doc } = get()
@@ -488,16 +548,55 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })
   },
 
+  updateSection: (sectionId, updates) => {
+    const { doc, past, activePageId } = get()
+    const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
+    const activePage = newDoc.pages?.find((p) => p.id === activePageId) || newDoc.pages?.[0]
+    const sections = activePage ? activePage.sections : newDoc.sections
+    const target = sections.find((s) => s.id === sectionId)
+    if (target) {
+      Object.assign(target, updates)
+      if (activePage?.isHome || (!activePage && newDoc.sections)) {
+        newDoc.sections = activePage ? activePage.sections : newDoc.sections
+      }
+      set({
+        past: [...past, doc],
+        future: [],
+        doc: newDoc,
+      })
+    }
+  },
+
   updateTheme: (themeUpdates) => {
     const { doc, past } = get()
-    const newDoc: DocumentAST = {
-      ...doc,
-      theme: { ...doc.theme, ...themeUpdates },
+    const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
+    newDoc.theme = { ...newDoc.theme, ...themeUpdates }
+
+    // When global borderRadius changes, sync image blocks so all images reflect it
+    const nextRadius = themeUpdates.borderRadius
+    if (nextRadius) {
+      const syncImages = (sections: Section[]) => {
+        for (const section of sections) {
+          for (const container of section.containers) {
+            for (const block of container.blocks) {
+              if (block.type === 'image') {
+                block.rounded = nextRadius
+              }
+            }
+          }
+        }
+      }
+      if (newDoc.pages) {
+        for (const p of newDoc.pages) syncImages(p.sections)
+      }
+      if (newDoc.sections) syncImages(newDoc.sections)
     }
+
     set({
       past: [...past, doc],
       future: [],
       doc: newDoc,
+      isDirty: true,
     })
   },
 
@@ -671,15 +770,130 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })
   },
 
-  loadDoc: (incomingDoc) => {
+  loadDoc: (incomingDoc, meta) => {
     const normalized = normalizeDoc(incomingDoc)
     const firstPageId = (normalized.pages && normalized.pages.length > 0) ? normalized.pages[0].id : 'page-home'
+    const nextSiteId = meta?.siteId !== undefined ? meta.siteId : null
+    const nextSiteSlug = meta?.siteSlug !== undefined ? meta.siteSlug : null
+    try {
+      localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({ doc: normalized, siteId: nextSiteId, siteSlug: nextSiteSlug })
+      )
+    } catch {
+      // ignore storage quota errors
+    }
     set({
       doc: normalized,
       past: [],
       future: [],
       activePageId: firstPageId,
       selectedBlockId: null,
+      activeSiteId: nextSiteId,
+      activeSiteSlug: nextSiteSlug,
+      isDirty: false,
     })
   },
+
+  saveSite: async (token) => {
+    const { doc, activeSiteId, activeSiteSlug } = get()
+    set({ isSaving: true })
+
+    try {
+      localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({ doc, siteId: activeSiteId, siteSlug: activeSiteSlug })
+      )
+    } catch {
+      // ignore storage quota errors
+    }
+
+    if (!token) {
+      set({
+        isSaving: false,
+        isDirty: false,
+        lastSavedAt: new Date().toISOString(),
+      })
+      return { success: true, message: 'Saved locally' }
+    }
+
+    try {
+      const endpoint = activeSiteId
+        ? apiUrl(`/api/sites/${activeSiteId}`)
+        : apiUrl('/api/sites')
+      const method = activeSiteId ? 'PUT' : 'POST'
+
+      const compiledSlug = activeSiteSlug || undefined
+      const html = compileToStaticHTML(doc, compiledSlug, { showBranding: true })
+      const pages = compileSiteToFiles(doc, compiledSlug, { showBranding: true })
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: doc.title || 'My Site',
+          doc,
+          html,
+          pages,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        set({ isSaving: false })
+        return { success: false, message: data.message || 'Failed to save to server.' }
+      }
+
+      const savedSite = data.site
+      const nextSiteId = savedSite?.id ?? activeSiteId
+      const nextSiteSlug = savedSite?.slug ?? activeSiteSlug
+
+      try {
+        localStorage.setItem(
+          DRAFT_STORAGE_KEY,
+          JSON.stringify({ doc, siteId: nextSiteId, siteSlug: nextSiteSlug })
+        )
+      } catch {
+        // ignore
+      }
+
+      set({
+        activeSiteId: nextSiteId,
+        activeSiteSlug: nextSiteSlug,
+        isSaving: false,
+        isDirty: false,
+        lastSavedAt: new Date().toISOString(),
+      })
+      return { success: true, message: 'Saved' }
+    } catch {
+      set({ isSaving: false })
+      return { success: false, message: 'Network error while saving.' }
+    }
+  },
 }))
+
+// Auto-persist every doc change to localStorage and mark dirty
+let prevDocRef = useEditorStore.getState().doc
+useEditorStore.subscribe((state) => {
+  if (state.doc !== prevDocRef) {
+    prevDocRef = state.doc
+    try {
+      localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          doc: state.doc,
+          siteId: state.activeSiteId,
+          siteSlug: state.activeSiteSlug,
+        })
+      )
+    } catch {
+      // ignore
+    }
+    if (!state.isDirty && !state.isSaving) {
+      useEditorStore.setState({ isDirty: true })
+    }
+  }
+})

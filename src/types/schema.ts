@@ -138,6 +138,9 @@ export const SectionSchema = z.object({
   id: z.string(),
   name: z.string().default('Section'),
   slug: z.string().default('home'), // for anchor jumps like #about, #contact
+  backgroundColor: z.string().optional(),
+  textColor: z.string().optional(),
+  paddingY: z.enum(['none', 'sm', 'md', 'lg']).optional(),
   containers: z.array(ContainerSchema).default([]),
 })
 export type Section = z.infer<typeof SectionSchema>

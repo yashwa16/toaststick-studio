@@ -44,7 +44,7 @@ export interface LeadItem {
 }
 
 interface DashboardProps {
-  onOpenEditor: (doc?: DocumentAST) => void
+  onOpenEditor: (doc?: DocumentAST, siteId?: number | null, siteSlug?: string | null) => void
   onOpenAuth: (mode?: 'login' | 'register') => void
   onOpenPricing?: () => void
   onOpenTemplates?: () => void
@@ -106,7 +106,7 @@ export function Dashboard({ onOpenEditor, onOpenAuth, onOpenPricing, onOpenTempl
       })
       const data = await res.json()
       if (data.success && data.site) {
-        onOpenEditor(data.site.draft_json)
+        onOpenEditor(data.site.draft_json, data.site.id, data.site.slug)
       }
     } catch {
       onOpenEditor()
@@ -367,7 +367,7 @@ export function Dashboard({ onOpenEditor, onOpenAuth, onOpenPricing, onOpenTempl
                   >
                     {/* Visual Card Mockup */}
                     <div
-                      onClick={() => onOpenEditor(site.doc)}
+                      onClick={() => onOpenEditor(site.doc, site.id, site.slug)}
                       className="h-44 bg-zinc-100 cursor-pointer p-4 flex flex-col justify-center items-center border-b border-zinc-100 relative overflow-hidden group-hover:bg-zinc-50/80 transition"
                     >
                       <div className="w-48 bg-white shadow-xs rounded-lg p-3 text-center pointer-events-none transform group-hover:scale-105 transition duration-200">
@@ -402,7 +402,7 @@ export function Dashboard({ onOpenEditor, onOpenAuth, onOpenPricing, onOpenTempl
                       {/* Card Actions Footer */}
                       <div className="pt-4 mt-4 border-t border-zinc-100 flex items-center justify-between text-xs">
                         <button
-                          onClick={() => onOpenEditor(site.doc)}
+                          onClick={() => onOpenEditor(site.doc, site.id, site.slug)}
                           className="flex items-center gap-1.5 font-semibold text-zinc-900 hover:text-black py-1 px-2 rounded-md hover:bg-zinc-100 transition"
                         >
                           <SquarePen className="w-3.5 h-3.5" />

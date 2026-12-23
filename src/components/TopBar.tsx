@@ -6,17 +6,19 @@ import {
   FileText,
   LayoutGrid,
   LayoutTemplate,
+  Loader2,
   LogOut,
   Monitor,
   Redo2,
   Rocket,
+  Save,
   Smartphone,
   Sparkles,
   Undo2,
   User as UserIcon,
   Zap,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { compileToStaticHTML } from '../compiler'
 import { useAuthStore } from '../store/authStore'
 import { useEditorStore } from '../store/editorStore'
@@ -50,12 +52,38 @@ export function TopBar({
     redo,
     past,
     future,
+    isDirty,
+    isSaving,
+    saveSite,
   } = useEditorStore()
-  const { user, isAuthenticated, logout } = useAuthStore()
+  const { user, token, isAuthenticated, logout } = useAuthStore()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isPageMenuOpen, setIsPageMenuOpen] = useState(false)
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null)
 
   const activePage = getActivePage()
+
+  const handleSave = async () => {
+    const res = await saveSite(token)
+    if (res.success) {
+      setSaveFeedback(res.message || 'Saved')
+      setTimeout(() => setSaveFeedback(null), 2500)
+    } else {
+      setSaveFeedback(res.message || 'Save failed')
+      setTimeout(() => setSaveFeedback(null), 3500)
+    }
+  }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        handleSave()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [token])
 
   const handlePreview = () => {
     const previewWin = window.open('', '_blank')
@@ -193,10 +221,34 @@ export function TopBar({
 
       {/* Right: Status, Auth & Actions */}
       <div className="flex items-center gap-2.5">
-        <div className="hidden sm:flex items-center gap-1 text-xs font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
-          <Check className="w-3.5 h-3.5" />
-          <span>Saved</span>
-        </div>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={isSaving}
+          title={isAuthenticated ? 'Save draft to your account (Ctrl+S)' : 'Save draft locally (Ctrl+S)'}
+          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition cursor-pointer ${
+            isDirty
+              ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+          }`}
+        >
+          {isSaving ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Saving...</span>
+            </>
+          ) : isDirty ? (
+            <>
+              <Save className="w-3.5 h-3.5" />
+              <span>Save</span>
+            </>
+          ) : (
+            <>
+              <Check className="w-3.5 h-3.5" />
+              <span>{saveFeedback || 'Saved'}</span>
+            </>
+          )}
+        </button>
 
         {onOpenAICopilot && (
           <button
