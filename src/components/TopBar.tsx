@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Eye,
   FileText,
+  Layers,
   LayoutGrid,
   LayoutTemplate,
   Loader2,
@@ -12,6 +13,7 @@ import {
   Redo2,
   Rocket,
   Save,
+  Sliders,
   Smartphone,
   Sparkles,
   Undo2,
@@ -19,7 +21,8 @@ import {
   Zap,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { compileToStaticHTML } from '../compiler'
+import { compileSiteToFiles, compileToStaticHTML } from '../compiler'
+import { apiUrl } from '../config/api'
 import { useAuthStore } from '../store/authStore'
 import { useEditorStore } from '../store/editorStore'
 import { ToaststickLogo } from './ToaststickLogo'
@@ -31,6 +34,8 @@ interface TopBarProps {
   onOpenAuth: (mode?: 'login' | 'register') => void
   onOpenPricing?: () => void
   onOpenTemplates?: () => void
+  onToggleLeftSidebar?: () => void
+  onToggleRightSidebar?: () => void
 }
 
 export function TopBar({
@@ -40,6 +45,8 @@ export function TopBar({
   onOpenAuth,
   onOpenPricing,
   onOpenTemplates,
+  onToggleLeftSidebar,
+  onToggleRightSidebar,
 }: TopBarProps) {
   const {
     doc,
@@ -56,10 +63,11 @@ export function TopBar({
     isSaving,
     saveSite,
   } = useEditorStore()
-  const { user, token, isAuthenticated, logout } = useAuthStore()
+  const { user, token, isAuthenticated, logout, refreshUserCredits } = useAuthStore()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isPageMenuOpen, setIsPageMenuOpen] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null)
+  const [isPreviewing, setIsPreviewing] = useState(false)
 
   const activePage = getActivePage()
 
@@ -85,13 +93,103 @@ export function TopBar({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [token])
 
-  const handlePreview = () => {
+  const handlePreview = async () => {
+    if (isPreviewing) return
     const previewWin = window.open('', '_blank')
-    if (previewWin) {
-      const { doc } = useEditorStore.getState()
-      const showBranding = !user?.plan_details?.remove_branding
-      previewWin.document.write(compileToStaticHTML(doc, undefined, { showBranding }))
+    if (!previewWin) return
+
+    const {
+      doc: currentDoc,
+      activeSiteSlug,
+      activePageId: currentPageId,
+      isDirty: currentlyDirty,
+    } = useEditorStore.getState()
+    const showBranding = !user?.plan_details?.remove_branding
+
+    const activePg = currentDoc.pages?.find((p) => p.id === currentPageId)
+    const cleanPageSlug = activePg?.slug?.replace(/^\/+|\/+$/g, '') || ''
+    const buildPageUrl = (baseUrl: string) =>
+      activePg && !activePg.isHome && cleanPageSlug
+        ? baseUrl.replace(/\/index\.html$/, `/${cleanPageSlug}/index.html`)
+        : baseUrl
+
+    // FAST PATH 1: Already published & clean -> open live URL instantly with 0 API calls!
+    if (isAuthenticated && activeSiteSlug && !currentlyDirty) {
+      previewWin.location.href = buildPageUrl(apiUrl(`/published/${activeSiteSlug}/index.html`))
+      return
+    }
+
+    // INSTANT RENDER: Show compiled preview immediately (< 10ms) with zero lag
+    const writeAboutBlankPreview = () => {
+      const html = compileToStaticHTML(currentDoc, activeSiteSlug || undefined, {
+        showBranding,
+        pageId: currentPageId,
+      })
+      previewWin.document.open()
+      previewWin.document.write(html)
       previewWin.document.close()
+    }
+    writeAboutBlankPreview()
+
+    // Guests or users already at their live-page limit stay on instant about:blank preview
+    if (!isAuthenticated || !token) return
+    if (!activeSiteSlug && user?.plan_details?.can_publish_more === false) return
+
+    // Non-blocking background sync to publish/update live URL so user never waits
+    setIsPreviewing(true)
+    try {
+      const derivedSlug =
+        activeSiteSlug ||
+        (currentDoc.title
+          ? currentDoc.title
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '-')
+              .replace(/-+/g, '-')
+              .replace(/^-|-$/g, '') || 'my-site'
+          : 'my-site')
+
+      const compiledHtml = compileToStaticHTML(currentDoc, derivedSlug, { showBranding })
+      const compiledPages =
+        currentDoc.pages && currentDoc.pages.length > 1
+          ? compileSiteToFiles(currentDoc, derivedSlug, { showBranding })
+          : undefined
+
+      const res = await fetch(apiUrl('/api/publish'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          slug: derivedSlug,
+          doc: currentDoc,
+          html: compiledHtml,
+          pages: compiledPages,
+          email: user?.email,
+        }),
+      })
+
+      const data = await res.json().catch(() => null)
+
+      if (res.ok && data?.success && data?.url) {
+        useEditorStore.setState({
+          activeSiteId: data.site_id ?? useEditorStore.getState().activeSiteId,
+          activeSiteSlug: data.slug ?? derivedSlug,
+          isDirty: false,
+          lastSavedAt: new Date().toISOString(),
+        })
+        if (!activeSiteSlug) {
+          refreshUserCredits()
+        }
+        if (!previewWin.closed) {
+          previewWin.location.replace(buildPageUrl(String(data.url)))
+        }
+      }
+    } catch {
+      // Keep the instant preview open silently on network error
+    } finally {
+      setIsPreviewing(false)
     }
   }
 
@@ -105,23 +203,33 @@ export function TopBar({
   }
 
   return (
-    <header className="h-14 border-b border-zinc-200 bg-white px-4 flex items-center justify-between select-none relative z-30">
-      {/* Left: Brand, Page Switcher & Undo/Redo */}
-      <div className="flex items-center gap-3">
+    <header className="h-14 border-b border-zinc-200 bg-white px-2 sm:px-4 flex items-center justify-between gap-2 select-none relative z-30 overflow-x-auto">
+      {/* Left: Mobile Drawer Toggle, Brand, Page Switcher & Undo/Redo */}
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {onToggleLeftSidebar && (
+          <button
+            type="button"
+            onClick={onToggleLeftSidebar}
+            className="lg:hidden p-1.5 rounded-lg text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+            title="Pages & Sections"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+        )}
         {onBackToDashboard && isAuthenticated && (
           <button
             onClick={onBackToDashboard}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition cursor-pointer"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition cursor-pointer"
             title="Return to Dashboard"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Dashboard
+            <span className="hidden xl:inline">Dashboard</span>
           </button>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="hidden sm:flex items-center gap-2">
           <ToaststickLogo variant="full" height={22} />
-          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600">
+          <span className="hidden xl:inline text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600">
             Studio
           </span>
         </div>
@@ -263,9 +371,19 @@ export function TopBar({
 
         <button
           onClick={handlePreview}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 rounded-lg transition cursor-pointer"
+          disabled={isPreviewing}
+          title={
+            !isAuthenticated || (!useEditorStore.getState().activeSiteSlug && user?.plan_details?.can_publish_more === false)
+              ? 'Open local preview'
+              : 'Open live published page'
+          }
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 rounded-lg transition cursor-pointer"
         >
-          <Eye className="w-4 h-4" />
+          {isPreviewing ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Eye className="w-4 h-4" />
+          )}
           Preview
         </button>
 
@@ -274,8 +392,19 @@ export function TopBar({
           className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-zinc-900 hover:bg-black text-white rounded-lg shadow-sm transition transform active:scale-95 cursor-pointer"
         >
           <Rocket className="w-3.5 h-3.5" />
-          Publish
+          <span className="hidden sm:inline">Publish</span>
         </button>
+
+        {onToggleRightSidebar && (
+          <button
+            type="button"
+            onClick={onToggleRightSidebar}
+            className="lg:hidden p-1.5 rounded-lg text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+            title="Inspector & Theme"
+          >
+            <Sliders className="w-4 h-4" />
+          </button>
+        )}
 
         <div className="h-4 w-[1px] bg-zinc-200 mx-1" />
 

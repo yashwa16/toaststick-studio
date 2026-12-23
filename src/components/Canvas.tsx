@@ -4,23 +4,30 @@ import {
   AlignRight,
   ArrowDown,
   ArrowUp,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   ExternalLink,
   Link2,
   Loader2,
+  Plus,
   Trash2,
   UploadCloud,
 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useEditorStore } from '../store/editorStore'
 import type {
   Block,
   ButtonBlock,
+  CardBlock,
+  CarouselBlock,
   DividerBlock,
+  EmbedBlock,
   FormBlock,
   HeadingBlock,
   ImageBlock,
   SpacerBlock,
+  TestimonialBlock,
   TextBlock,
 } from '../types/schema'
 import { uploadImageFile } from '../utils/upload'
@@ -107,23 +114,24 @@ function CanvasNavbar() {
         e.stopPropagation()
         selectArea('header')
       }}
-      className={`mb-8 transition-all select-none group/nav relative cursor-pointer rounded-lg ${
-        isHeaderSelected ? 'ring-2 ring-blue-500/80 ring-offset-2' : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300'
+      className={`transition-all select-none group/nav relative cursor-pointer ${
+        isHeaderSelected ? 'ring-2 ring-inset ring-blue-500/80' : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300/60'
       } ${
-        nav.sticky ? 'sticky -top-6 z-20' : ''
+        nav.sticky ? 'sticky top-0 z-20' : ''
       } ${
         isFloatingPill
-          ? 'py-2 px-4 rounded-full bg-white/80 backdrop-blur-md border border-zinc-200/80 shadow-xs flex items-center justify-between flex-wrap gap-3 mx-auto max-w-lg'
+          ? 'my-4 py-2.5 px-5 rounded-full bg-white/80 backdrop-blur-md border border-zinc-200/80 shadow-xs flex items-center justify-between flex-wrap gap-3 mx-auto max-w-xl'
           : isCenteredBrand
-          ? 'py-4 border-b border-zinc-100 flex flex-col items-center gap-3 text-center'
+          ? 'py-5 px-6 sm:px-10 border-b flex flex-col items-center gap-3 text-center'
           : isFullWidth
-          ? 'py-3.5 px-4 border-b border-zinc-200 flex items-center justify-between flex-wrap gap-3 -mx-8 sm:-mx-12 -mt-8 sm:-mt-12 mb-8 backdrop-blur-xs'
+          ? 'py-4 px-6 sm:px-10 border-b flex items-center justify-between flex-wrap gap-3 backdrop-blur-xs'
           : isTransparent
-          ? 'py-3 flex items-center justify-between flex-wrap gap-3 bg-transparent'
-          : 'py-3 border-b border-zinc-100 flex items-center justify-between flex-wrap gap-3'
+          ? 'py-4 px-6 sm:px-10 flex items-center justify-between flex-wrap gap-3 bg-transparent'
+          : 'py-4 px-6 sm:px-10 border-b flex items-center justify-between flex-wrap gap-3'
       }`}
       style={{
         backgroundColor: !isFloatingPill && !isTransparent && nav.sticky ? doc.theme.backgroundColor : undefined,
+        borderColor: !isFloatingPill && !isTransparent ? 'color-mix(in srgb, currentColor 20%, transparent)' : undefined,
       }}
     >
       {/* Brand Title / Logo */}
@@ -134,7 +142,7 @@ function CanvasNavbar() {
           size={Math.max((nav.brandText || '').length, 8)}
           onChange={(e) => updateNavbar({ brandText: e.target.value })}
           placeholder="Brand Title"
-          className="font-bold text-sm tracking-tight bg-transparent border-none outline-none hover:bg-zinc-100/50 focus:bg-white focus:ring-1 focus:ring-purple-400 px-1 py-0.5 rounded cursor-text transition min-w-0 max-w-full"
+          className="font-bold text-base tracking-tight bg-transparent border-none outline-none hover:bg-zinc-100/50 focus:bg-white focus:ring-1 focus:ring-purple-400 px-1 py-0.5 rounded cursor-text transition min-w-0 max-w-full"
           style={{
             color: doc.theme.textColor,
             fontFamily: `var(--font-${doc.theme.fontFamily})`,
@@ -143,7 +151,7 @@ function CanvasNavbar() {
       </div>
 
       {/* Navigation Links */}
-      <nav className={`flex items-center flex-wrap gap-3 sm:gap-4 ${isCenteredBrand ? 'justify-center' : ''}`}>
+      <nav className={`flex items-center flex-wrap gap-4 sm:gap-6 ${isCenteredBrand ? 'justify-center' : ''}`}>
         {links.map((link) => {
           const isCurrentActive =
             (link.pageId && link.pageId === activePageId) ||
@@ -153,7 +161,17 @@ function CanvasNavbar() {
             <button
               key={link.id}
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation()
+                if (link.url.startsWith('#')) {
+                  const targetSlug = link.url.slice(1)
+                  const activeSec = (doc.pages?.find((p) => p.id === activePageId)?.sections || doc.sections).find((s) => s.slug === targetSlug)
+                  if (activeSec) {
+                    const el = document.querySelector(`[data-section-id="${activeSec.id}"]`)
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  return
+                }
                 const targetPage = doc.pages?.find(
                   (p) => p.id === link.pageId || p.slug === link.url
                 )
@@ -161,7 +179,7 @@ function CanvasNavbar() {
                   setActivePage(targetPage.id)
                 }
               }}
-              className={`text-xs transition px-1.5 py-0.5 rounded cursor-pointer ${
+              className={`text-sm transition px-1.5 py-0.5 rounded cursor-pointer ${
                 isCurrentActive
                   ? 'font-bold border-b-2'
                   : 'opacity-70 hover:opacity-100 font-medium'
@@ -221,15 +239,18 @@ function CanvasFooter() {
         e.stopPropagation()
         selectArea('footer')
       }}
-      className={`mt-14 pt-8 border-t border-zinc-200/80 transition-all select-none group/footer relative cursor-pointer rounded-lg ${
-        isFooterSelected ? 'ring-2 ring-blue-500/80 ring-offset-2' : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300'
+      className={`px-6 sm:px-10 py-8 border-t transition-all select-none group/footer relative cursor-pointer ${
+        isFooterSelected ? 'ring-2 ring-inset ring-blue-500/80' : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300/60'
       } ${
         isSocialsCentered
-          ? 'text-center flex flex-col items-center gap-4'
+          ? 'text-center flex flex-col items-center gap-3'
           : isColumns
-          ? 'grid grid-cols-1 sm:grid-cols-3 gap-6 pt-10'
+          ? 'grid grid-cols-1 sm:grid-cols-3 gap-6'
           : 'flex flex-col sm:flex-row items-center justify-between gap-3 text-xs'
       }`}
+      style={{
+        borderColor: 'color-mix(in srgb, currentColor 18%, transparent)',
+      }}
     >
       {isSocialsCentered ? (
         <>
@@ -360,12 +381,38 @@ export function Canvas() {
     removeBlock,
     moveBlock,
     duplicateBlock,
+    updateSection,
+    addSection,
+    removeSection,
+    moveSection,
+    duplicateSection,
   } = useEditorStore()
 
   const sections = getActiveSections()
-  const currentSection = sections[0]
-  const currentContainer = currentSection?.containers[0]
-  const blocks = currentContainer?.blocks || []
+  const [resizingInfo, setResizingInfo] = useState<{ id: string; height: number } | null>(null)
+
+  const startResize = (e: React.MouseEvent, sectionId: string, sectionEl: HTMLElement | null) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const startY = e.clientY
+    const startHeight = sectionEl ? sectionEl.getBoundingClientRect().height : 200
+    setResizingInfo({ id: sectionId, height: Math.round(startHeight) })
+
+    const onMove = (moveEvt: MouseEvent) => {
+      const next = Math.max(80, Math.min(1200, Math.round(startHeight + (moveEvt.clientY - startY))))
+      setResizingInfo({ id: sectionId, height: next })
+      updateSection(sectionId, { minHeight: next }, false)
+    }
+
+    const onUp = () => {
+      setResizingInfo(null)
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
 
   return (
     <main
@@ -374,12 +421,12 @@ export function Canvas() {
         selectSection(null)
         selectArea(null)
       }}
-      className="flex-1 bg-zinc-100/70 p-6 pb-36 overflow-y-auto flex justify-center items-start cursor-default"
+      className="flex-1 bg-zinc-100/70 pb-36 overflow-y-auto flex justify-center items-start cursor-default min-w-0"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`bg-white transition-all duration-300 min-h-[640px] shadow-sm rounded-xl border border-zinc-200/80 p-8 sm:p-12 ${
-          viewport === 'mobile' ? 'w-[375px]' : 'w-full max-w-[780px]'
+        className={`bg-white transition-all duration-200 min-h-[640px] shadow-sm border-x border-zinc-200/80 overflow-x-clip ${
+          viewport === 'mobile' ? 'w-[375px] my-6 rounded-xl border shrink-0' : 'w-full'
         }`}
         style={{
           backgroundColor: doc.theme.backgroundColor,
@@ -390,29 +437,139 @@ export function Canvas() {
         {/* Dynamic Header / Navbar */}
         <CanvasNavbar />
 
-        <div
-          onClick={(e) => {
-            e.stopPropagation()
-            if (currentSection) selectSection(currentSection.id)
-          }}
-          className={`space-y-6 rounded-xl transition-all relative ${
-            currentSection && selectedSectionId === currentSection.id
-              ? 'ring-2 ring-purple-500/70 ring-offset-2'
-              : ''
-          } ${
-            currentSection?.paddingY === 'sm'
-              ? 'py-4 px-4'
-              : currentSection?.paddingY === 'md'
-              ? 'py-8 px-6'
-              : currentSection?.paddingY === 'lg'
-              ? 'py-12 px-8'
-              : ''
-          }`}
-          style={{
-            backgroundColor: currentSection?.backgroundColor || undefined,
-            color: currentSection?.textColor || undefined,
-          }}
-        >
+        {sections.map((section, sectionIdx) => {
+          const container = section.containers[0]
+          const blocks = container?.blocks || []
+          const isSecSelected = selectedSectionId === section.id
+          const layout = container?.layout || 'stack'
+          const gapClass =
+            container?.gap === 'sm' ? 'gap-3' : container?.gap === 'lg' ? 'gap-8' : 'gap-5'
+          const vAlignClass =
+            container?.verticalAlign === 'center'
+              ? 'items-center'
+              : container?.verticalAlign === 'end'
+              ? 'items-end'
+              : 'items-start'
+
+          let containerClass = `flex flex-col ${gapClass} max-w-[1440px] mx-auto w-full`
+          let containerStyle: React.CSSProperties = {}
+          if (layout === 'columns-2') {
+            containerClass = `grid ${gapClass} ${vAlignClass} max-w-[1440px] mx-auto w-full ${
+              viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
+            }`
+            if (viewport !== 'mobile' && container?.columnRatio === '1-2') {
+              containerClass = `grid ${gapClass} ${vAlignClass} max-w-[1440px] mx-auto w-full`
+              containerStyle = { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)' }
+            } else if (viewport !== 'mobile' && container?.columnRatio === '2-1') {
+              containerClass = `grid ${gapClass} ${vAlignClass} max-w-[1440px] mx-auto w-full`
+              containerStyle = { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }
+            }
+          } else if (layout === 'columns-3') {
+            containerClass = `grid ${gapClass} ${vAlignClass} max-w-[1440px] mx-auto w-full ${
+              viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+            }`
+          }
+
+          return (
+            <section
+              key={section.id}
+              data-section-id={section.id}
+              onClick={(e) => {
+                e.stopPropagation()
+                selectSection(section.id)
+              }}
+              className={`group/section transition-colors relative px-6 sm:px-10 ${
+                section.minHeight ? 'flex flex-col justify-center' : ''
+              } ${
+                isSecSelected
+                  ? 'ring-2 ring-inset ring-purple-500/75'
+                  : 'hover:ring-1 hover:ring-inset hover:ring-zinc-400/35'
+              } ${
+                section.paddingY === 'none'
+                  ? 'py-2'
+                  : section.paddingY === 'sm'
+                  ? 'py-6'
+                  : section.paddingY === 'lg'
+                  ? 'py-14'
+                  : 'py-8'
+              }`}
+              style={{
+                backgroundColor: section.backgroundColor || undefined,
+                backgroundImage: section.backgroundImage ? `url("${section.backgroundImage}")` : undefined,
+                backgroundSize: section.backgroundImage ? 'cover' : undefined,
+                backgroundPosition: section.backgroundImage ? section.backgroundPosition || 'center' : undefined,
+                backgroundRepeat: section.backgroundImage ? 'no-repeat' : undefined,
+                color: section.textColor || undefined,
+                minHeight: section.minHeight ? `${section.minHeight}px` : undefined,
+                marginTop: section.marginTop ? `${section.marginTop}px` : undefined,
+                zIndex: section.zIndex ?? (section.marginTop && section.marginTop < 0 ? 10 : undefined),
+              }}
+            >
+              {/* Background Image Tint / Dark Overlay */}
+              {section.backgroundImage && (section.backgroundOverlay ?? 0) > 0 && (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    backgroundColor: section.backgroundOverlayColor || '#000000',
+                    opacity: Math.min(95, Math.max(0, section.backgroundOverlay ?? 0)) / 100,
+                  }}
+                />
+              )}
+              {/* Section Quick Controls */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`absolute top-2 right-3 z-20 flex items-center gap-1 bg-zinc-900/90 text-white text-[10px] rounded-md px-1.5 py-0.5 shadow transition ${
+                  isSecSelected ? 'opacity-100' : 'opacity-0 group-hover/section:opacity-100'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => selectSection(section.id)}
+                  className="font-semibold px-1 cursor-pointer hover:text-blue-300"
+                  title="Edit Section"
+                >
+                  {section.name || `Section ${sectionIdx + 1}`}
+                </button>
+                <span className="text-zinc-600">|</span>
+                <button
+                  type="button"
+                  disabled={sectionIdx === 0}
+                  onClick={() => moveSection(section.id, 'up')}
+                  className="p-0.5 hover:bg-zinc-700 rounded disabled:opacity-30 cursor-pointer"
+                  title="Move Section Up"
+                >
+                  <ArrowUp className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  disabled={sectionIdx === sections.length - 1}
+                  onClick={() => moveSection(section.id, 'down')}
+                  className="p-0.5 hover:bg-zinc-700 rounded disabled:opacity-30 cursor-pointer"
+                  title="Move Section Down"
+                >
+                  <ArrowDown className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => duplicateSection(section.id)}
+                  className="p-0.5 hover:bg-zinc-700 rounded cursor-pointer"
+                  title="Duplicate Section"
+                >
+                  <Copy className="w-3 h-3" />
+                </button>
+                {sections.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeSection(section.id)}
+                    className="p-0.5 hover:bg-red-600 rounded cursor-pointer"
+                    title="Delete Section"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              <div className={`${containerClass} relative z-10`} style={containerStyle}>
           {blocks.map((block, index) => {
             const isSelected = selectedBlockId === block.id
             const isFirst = index === 0
@@ -425,10 +582,10 @@ export function Canvas() {
                   e.stopPropagation()
                   selectBlock(block.id)
                 }}
-                className={`relative group rounded-lg p-2.5 transition-all ${
+                className={`relative group rounded-lg transition-all ${
                   isSelected
-                    ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-white bg-blue-50/15'
-                    : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300'
+                    ? 'ring-2 ring-blue-500 ring-offset-4 bg-blue-50/10'
+                    : 'hover:outline-dashed hover:outline-1 hover:outline-zinc-300/70 hover:outline-offset-4'
                 }`}
               >
                 {/* Floating Action Toolbar on Canvas (Selected Block) */}
@@ -570,11 +727,58 @@ export function Canvas() {
             )
           })}
 
-          {blocks.length === 0 && (
-            <div className="text-center py-24 text-zinc-400 text-sm">
-              Your page is currently empty. Click <span className="font-semibold text-zinc-600">+ Add</span> in the left sidebar to add your first block.
-            </div>
-          )}
+                {blocks.length === 0 && (
+                  <div className="col-span-full text-center py-14 opacity-50 text-sm">
+                    Empty section. Select it and click <span className="font-semibold">+ Add</span> in the left sidebar to add blocks.
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Drag Handle to Resize Section Height */}
+              <div
+                onMouseDown={(e) => startResize(e, section.id, e.currentTarget.parentElement)}
+                title="Drag to resize section height"
+                className={`absolute bottom-0 left-0 right-0 h-2.5 cursor-ns-resize flex items-center justify-center transition ${
+                  resizingInfo?.id === section.id
+                    ? 'opacity-100'
+                    : 'opacity-0 group-hover/section:opacity-100'
+                }`}
+              >
+                <div className="w-14 h-1 rounded-full bg-purple-500/80" />
+                {resizingInfo?.id === section.id && (
+                  <span className="ml-2 px-1.5 py-0.5 rounded bg-zinc-900 text-white text-[10px] font-mono shadow">
+                    {resizingInfo.height}px
+                  </span>
+                )}
+              </div>
+            </section>
+          )
+        })}
+
+        {/* Add Section Quick Preset Strip */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="px-6 py-4 border-t border-dashed border-zinc-400/30 flex items-center justify-center flex-wrap gap-2 text-[11px]"
+        >
+          <span className="opacity-55 font-medium mr-1">Add Section:</span>
+          {[
+            { id: 'hero' as const, label: 'Hero Banner' },
+            { id: 'blank' as const, label: 'Blank' },
+            { id: 'columns-2' as const, label: '2-Col Split' },
+            { id: 'columns-3' as const, label: '3-Col Grid' },
+            { id: 'carousel' as const, label: 'Carousel' },
+            { id: 'cta' as const, label: 'CTA Banner' },
+          ].map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => addSection(preset.id)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-current/20 hover:border-current/50 opacity-75 hover:opacity-100 transition cursor-pointer font-medium"
+            >
+              <Plus className="w-3 h-3" />
+              {preset.label}
+            </button>
+          ))}
         </div>
 
         {/* Dynamic Footer */}
@@ -641,6 +845,14 @@ function renderBlock(
           onUpdate={onUpdate as (u: Partial<SpacerBlock>) => void}
         />
       )
+    case 'carousel':
+      return <CarouselBlockRenderer block={block} theme={theme} />
+    case 'card':
+      return <CardBlockRenderer block={block} theme={theme} />
+    case 'testimonial':
+      return <TestimonialBlockRenderer block={block} theme={theme} />
+    case 'embed':
+      return <EmbedBlockRenderer block={block} theme={theme} />
     case 'form':
       return (
         <FormBlockRenderer
@@ -682,7 +894,7 @@ function HeadingBlockRenderer({
   const sizeClass = levelClassMap[block.level] || levelClassMap.h1
 
   return (
-    <div className="w-full">
+    <div className={`w-full ${block.align === 'center' ? 'max-w-4xl mx-auto' : ''}`}>
       <AutoResizeTextarea
         value={block.text}
         onChange={(text) => onUpdate({ text })}
@@ -721,7 +933,7 @@ function TextBlockRenderer({
   const sizeClass = sizeMap[block.size] || 'text-base'
 
   return (
-    <div className="w-full">
+    <div className={`w-full ${block.align === 'center' ? 'max-w-2xl mx-auto' : ''}`}>
       <AutoResizeTextarea
         value={block.content}
         onChange={(content) => onUpdate({ content })}
@@ -1168,23 +1380,39 @@ function FormBlockRenderer({
       : 'mx-auto'
 
   return (
-    <div className={`border border-zinc-200 ${cardRadius} p-6 bg-zinc-50/60 max-w-md w-full ${alignClass} space-y-4`}>
+    <div
+      className={`border ${cardRadius} p-6 sm:p-8 max-w-xl w-full ${alignClass} space-y-4`}
+      style={{
+        backgroundColor: 'rgba(128, 128, 128, 0.08)',
+        borderColor: 'rgba(128, 128, 128, 0.25)',
+      }}
+    >
       {block.fields.map((f) => (
-        <div key={f.id} className="space-y-1">
-          <label className="block text-xs font-semibold text-zinc-700">{f.label}</label>
+        <div key={f.id} className="space-y-1.5 text-left">
+          <label className="block text-xs font-semibold opacity-90">{f.label}</label>
           {f.type === 'textarea' ? (
             <textarea
-              rows={2}
+              rows={3}
               placeholder={f.placeholder}
               disabled
-              className={`w-full text-xs p-2.5 ${cardRadius} border border-zinc-200 bg-white`}
+              className={`w-full text-sm p-3 ${cardRadius} border`}
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                color: '#18181b',
+                borderColor: 'rgba(128, 128, 128, 0.3)',
+              }}
             />
           ) : (
             <input
               type={f.type}
               placeholder={f.placeholder}
               disabled
-              className={`w-full text-xs p-2.5 ${inputRadius} border border-zinc-200 bg-white`}
+              className={`w-full text-sm p-3 ${inputRadius} border`}
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                color: '#18181b',
+                borderColor: 'rgba(128, 128, 128, 0.3)',
+              }}
             />
           )}
         </div>
@@ -1192,8 +1420,15 @@ function FormBlockRenderer({
 
       <div className="pt-2">
         <div
-          className={`w-full py-2.5 text-white ${inputRadius} text-xs font-semibold text-center flex items-center justify-center`}
-          style={{ backgroundColor: theme?.primaryColor || '#18181b' }}
+          className={`w-full py-3 text-white ${inputRadius} text-sm font-semibold text-center flex items-center justify-center`}
+          style={{
+            backgroundColor: theme?.primaryColor || '#18181b',
+            color:
+              (theme?.primaryColor || '').toLowerCase() === '#ffffff' ||
+              (theme?.primaryColor || '').toLowerCase() === '#f5f4f0'
+                ? '#18181b'
+                : '#ffffff',
+          }}
         >
           <input
             type="text"
@@ -1206,6 +1441,252 @@ function FormBlockRenderer({
           />
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Carousel / Image Slider block with working arrows, dots & autoplay */
+function CarouselBlockRenderer({ block, theme }: { block: CarouselBlock; theme: any }) {
+  const slides = block.slides || []
+  const [index, setIndex] = useState(0)
+
+  const safeIndex = slides.length > 0 ? index % slides.length : 0
+
+  useEffect(() => {
+    if (!block.autoplay || slides.length <= 1) return
+    const timer = window.setInterval(() => {
+      setIndex((prev) => (prev + 1) % slides.length)
+    }, block.intervalMs || 4000)
+    return () => window.clearInterval(timer)
+  }, [block.autoplay, block.intervalMs, slides.length])
+
+  const radiusMap: Record<string, string> = {
+    none: 'rounded-none',
+    sm: 'rounded-sm',
+    md: 'rounded-md',
+    lg: 'rounded-xl',
+    full: 'rounded-2xl',
+  }
+  const aspectMap: Record<string, string> = {
+    auto: '',
+    video: 'aspect-video',
+    square: 'aspect-square',
+    portrait: 'aspect-[4/5]',
+  }
+  const radius = radiusMap[theme?.borderRadius] || 'rounded-lg'
+  const aspect = aspectMap[block.aspectRatio || 'video'] || 'aspect-video'
+
+  if (slides.length === 0) {
+    return (
+      <div className={`w-full py-12 text-center border border-dashed border-zinc-400/40 ${radius} text-xs opacity-60`}>
+        No slides yet. Add slides from the right sidebar.
+      </div>
+    )
+  }
+
+  const current = slides[safeIndex]
+
+  return (
+    <div className={`relative w-full overflow-hidden ${radius} bg-black/5`}>
+      <div className={`w-full ${aspect} relative`}>
+        <img
+          src={current.url}
+          alt={current.alt || current.title || 'Slide'}
+          className="w-full h-full object-cover transition-opacity duration-300"
+        />
+        {(current.title || current.caption) && (
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-4 sm:p-6 text-white text-left">
+            {current.title && <div className="font-bold text-base sm:text-lg leading-tight">{current.title}</div>}
+            {current.caption && <div className="text-xs sm:text-sm opacity-90 mt-1">{current.caption}</div>}
+          </div>
+        )}
+      </div>
+
+      {block.showArrows && slides.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setIndex((prev) => (prev - 1 + slides.length) % slides.length)
+            }}
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-zinc-900 shadow flex items-center justify-center cursor-pointer transition"
+            aria-label="Previous slide"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setIndex((prev) => (prev + 1) % slides.length)
+            }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-zinc-900 shadow flex items-center justify-center cursor-pointer transition"
+            aria-label="Next slide"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </>
+      )}
+
+      {block.showDots && slides.length > 1 && (
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
+          {slides.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setIndex(i)
+              }}
+              className={`w-2 h-2 rounded-full transition cursor-pointer ${
+                i === safeIndex ? 'bg-white scale-110' : 'bg-white/50 hover:bg-white/80'
+              }`}
+              aria-label={`Go to slide ${i + 1}`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Editorial Feature / Service Card block */
+function CardBlockRenderer({ block, theme }: { block: CardBlock; theme: any }) {
+  const radiusMap: Record<string, string> = {
+    none: 'rounded-none',
+    sm: 'rounded-sm',
+    md: 'rounded-md',
+    lg: 'rounded-xl',
+    full: 'rounded-2xl',
+  }
+  const radius = radiusMap[theme?.borderRadius] || 'rounded-lg'
+  const alignClass =
+    block.align === 'center' ? 'text-center' : block.align === 'right' ? 'text-right' : 'text-left'
+
+  return (
+    <div
+      className={`border ${radius} overflow-hidden transition-shadow h-full flex flex-col ${alignClass}`}
+      style={{
+        backgroundColor: block.backgroundColor || 'rgba(128,128,128,0.06)',
+        color: block.textColor || undefined,
+        borderColor: block.borderColor || 'rgba(128,128,128,0.22)',
+      }}
+    >
+      {block.imageUrl && (
+        <div className="w-full aspect-video overflow-hidden">
+          <img src={block.imageUrl} alt={block.title} className="w-full h-full object-cover" />
+        </div>
+      )}
+      <div className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col">
+        {block.eyebrow && (
+          <div className="text-[11px] font-bold uppercase tracking-widest opacity-60">
+            {block.eyebrow}
+          </div>
+        )}
+        <h3 className="text-lg sm:text-xl font-bold leading-snug">{block.title}</h3>
+        <p className="text-sm leading-relaxed opacity-80 flex-1">{block.description}</p>
+        {block.buttonLabel && (
+          <div className="pt-2">
+            <span
+              className={`inline-flex items-center px-4 py-2 text-xs font-semibold ${radius}`}
+              style={{
+                backgroundColor: theme?.primaryColor || '#18181b',
+                color: '#ffffff',
+              }}
+            >
+              {block.buttonLabel}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Editorial Testimonial / Quote block */
+function TestimonialBlockRenderer({ block, theme }: { block: TestimonialBlock; theme: any }) {
+  const radiusMap: Record<string, string> = {
+    none: 'rounded-none',
+    sm: 'rounded-sm',
+    md: 'rounded-md',
+    lg: 'rounded-xl',
+    full: 'rounded-2xl',
+  }
+  const radius = radiusMap[theme?.borderRadius] || 'rounded-lg'
+  const alignClass =
+    block.align === 'center' ? 'text-center items-center' : block.align === 'right' ? 'text-right items-end' : 'text-left items-start'
+
+  return (
+    <blockquote
+      className={`border ${radius} p-6 sm:p-8 flex flex-col gap-4 ${alignClass}`}
+      style={{
+        backgroundColor: 'rgba(128,128,128,0.06)',
+        borderColor: 'rgba(128,128,128,0.22)',
+      }}
+    >
+      <p className="text-lg sm:text-xl leading-relaxed font-medium">“{block.quote}”</p>
+      <footer className="flex items-center gap-3 text-xs">
+        {block.avatarUrl && (
+          <img
+            src={block.avatarUrl}
+            alt={block.author}
+            className="w-10 h-10 rounded-full object-cover border border-current/15"
+          />
+        )}
+        <div className={block.align === 'center' ? 'text-left' : ''}>
+          <div className="font-bold text-sm">{block.author}</div>
+          {block.role && <div className="opacity-65">{block.role}</div>}
+        </div>
+      </footer>
+    </blockquote>
+  )
+}
+
+/** Responsive Video / Embed block (YouTube, Vimeo, MP4, custom iframe) */
+function toEmbedUrl(raw: string): { kind: 'video' | 'iframe'; src: string } {
+  const url = (raw || '').trim()
+  if (!url) return { kind: 'iframe', src: '' }
+  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return { kind: 'video', src: url }
+  const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/)
+  if (ytMatch) return { kind: 'iframe', src: `https://www.youtube.com/embed/${ytMatch[1]}` }
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
+  if (vimeoMatch) return { kind: 'iframe', src: `https://player.vimeo.com/video/${vimeoMatch[1]}` }
+  return { kind: 'iframe', src: url }
+}
+
+function EmbedBlockRenderer({ block, theme }: { block: EmbedBlock; theme: any }) {
+  const radiusMap: Record<string, string> = {
+    none: 'rounded-none',
+    sm: 'rounded-sm',
+    md: 'rounded-md',
+    lg: 'rounded-xl',
+    full: 'rounded-2xl',
+  }
+  const radius = radiusMap[theme?.borderRadius] || 'rounded-lg'
+  const { kind, src } = toEmbedUrl(block.url)
+
+  if (!src) {
+    return (
+      <div className={`w-full aspect-video border border-dashed border-zinc-400/40 ${radius} flex items-center justify-center text-xs opacity-60`}>
+        Paste a YouTube, Vimeo, or MP4 URL in the right sidebar.
+      </div>
+    )
+  }
+
+  return (
+    <div className={`w-full aspect-video overflow-hidden ${radius} bg-black/10`}>
+      {kind === 'video' ? (
+        <video src={src} controls className="w-full h-full object-cover" />
+      ) : (
+        <iframe
+          src={src}
+          title="Embedded media"
+          className="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+        />
+      )}
     </div>
   )
 }

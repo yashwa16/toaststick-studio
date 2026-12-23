@@ -3,6 +3,7 @@ import { compileSiteToFiles, compileToStaticHTML } from '../compiler'
 import { apiUrl } from '../config/api'
 import type {
   Block,
+  Container,
   DocumentAST,
   Footer,
   Navbar,
@@ -318,7 +319,12 @@ interface EditorState {
   // Header / Navbar & Footer Customization
   updateNavbar: (updates: Partial<Navbar>) => void
   updateFooter: (updates: Partial<Footer>) => void
-  updateSection: (sectionId: string, updates: Partial<Section>) => void
+  updateSection: (sectionId: string, updates: Partial<Section>, recordHistory?: boolean) => void
+  updateContainer: (sectionId: string, updates: Partial<Container>) => void
+  addSection: (preset?: 'blank' | 'hero' | 'columns-2' | 'columns-3' | 'carousel' | 'cta') => void
+  removeSection: (sectionId: string) => void
+  moveSection: (sectionId: string, direction: 'up' | 'down') => void
+  duplicateSection: (sectionId: string) => void
 
   // Theme & Block Mutations (with Undo/Redo)
   updateTheme: (theme: Partial<Theme>) => void
@@ -548,7 +554,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })
   },
 
-  updateSection: (sectionId, updates) => {
+  updateSection: (sectionId, updates, recordHistory = true) => {
     const { doc, past, activePageId } = get()
     const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
     const activePage = newDoc.pages?.find((p) => p.id === activePageId) || newDoc.pages?.[0]
@@ -560,11 +566,400 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         newDoc.sections = activePage ? activePage.sections : newDoc.sections
       }
       set({
-        past: [...past, doc],
+        past: recordHistory ? [...past.slice(-49), doc] : past,
+        future: recordHistory ? [] : get().future,
+        doc: newDoc,
+      })
+    }
+  },
+
+  updateContainer: (sectionId, updates) => {
+    const { doc, past, activePageId } = get()
+    const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
+    const activePage = newDoc.pages?.find((p) => p.id === activePageId) || newDoc.pages?.[0]
+    const sections = activePage ? activePage.sections : newDoc.sections
+    const target = sections.find((s) => s.id === sectionId)
+    if (target) {
+      if (!target.containers || target.containers.length === 0) {
+        target.containers = [
+          {
+            id: `con-${Date.now()}`,
+            layout: 'stack',
+            alignment: 'center',
+            paddingY: 'md',
+            blocks: [],
+          },
+        ]
+      }
+      Object.assign(target.containers[0], updates)
+      if (activePage?.isHome || (!activePage && newDoc.sections)) {
+        newDoc.sections = activePage ? activePage.sections : newDoc.sections
+      }
+      set({
+        past: [...past.slice(-49), doc],
         future: [],
         doc: newDoc,
       })
     }
+  },
+
+  addSection: (preset = 'blank') => {
+    const { doc, past, activePageId } = get()
+    const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
+    const activePage = newDoc.pages?.find((p) => p.id === activePageId) || newDoc.pages?.[0]
+    const sections = activePage ? activePage.sections : newDoc.sections
+    const ts = Date.now().toString(36)
+
+    let newSection: Section
+    if (preset === 'hero') {
+      newSection = {
+        id: `sec-${ts}`,
+        name: 'Hero Banner',
+        slug: `hero-${sections.length + 1}`,
+        backgroundImage: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1600&q=80',
+        backgroundOverlay: 45,
+        backgroundOverlayColor: '#000000',
+        backgroundPosition: 'center',
+        textColor: '#ffffff',
+        paddingY: 'lg',
+        minHeight: 520,
+        containers: [
+          {
+            id: `con-${ts}`,
+            layout: 'stack',
+            verticalAlign: 'center',
+            gap: 'md',
+            alignment: 'center',
+            paddingY: 'lg',
+            blocks: [
+              {
+                id: `b-${ts}-1`,
+                type: 'heading',
+                text: 'Crafted for clarity and impact.',
+                level: 'h1',
+                align: 'center',
+                color: '#ffffff',
+              },
+              {
+                id: `b-${ts}-2`,
+                type: 'text',
+                content: 'Place headlines, descriptions, and actions cleanly on top of any full-bleed background photo.',
+                size: 'lg',
+                align: 'center',
+                color: '#f4f4f5',
+              },
+              {
+                id: `b-${ts}-3`,
+                type: 'button',
+                label: 'Explore Work',
+                url: '#work',
+                variant: 'primary',
+                size: 'md',
+                target: '_self',
+                align: 'center',
+              },
+            ],
+          },
+        ],
+      }
+    } else if (preset === 'columns-2') {
+      newSection = {
+        id: `sec-${ts}`,
+        name: 'Split Section',
+        slug: `section-${sections.length + 1}`,
+        paddingY: 'md',
+        containers: [
+          {
+            id: `con-${ts}`,
+            layout: 'columns-2',
+            columnRatio: 'equal',
+            verticalAlign: 'center',
+            gap: 'lg',
+            alignment: 'left',
+            paddingY: 'md',
+            blocks: [
+              {
+                id: `b-${ts}-1`,
+                type: 'text',
+                content: 'Tell your story here with clear, concise copy that pairs naturally with the visual beside it.',
+                size: 'lg',
+                align: 'left',
+              },
+              {
+                id: `b-${ts}-2`,
+                type: 'image',
+                url: 'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?w=1200&q=80',
+                alt: 'Editorial workspace',
+                aspectRatio: 'video',
+                rounded: doc.theme.borderRadius || 'md',
+                align: 'center',
+              },
+            ],
+          },
+        ],
+      }
+    } else if (preset === 'columns-3') {
+      newSection = {
+        id: `sec-${ts}`,
+        name: 'Feature Grid',
+        slug: `features-${sections.length + 1}`,
+        paddingY: 'md',
+        containers: [
+          {
+            id: `con-${ts}`,
+            layout: 'columns-3',
+            gap: 'md',
+            alignment: 'left',
+            paddingY: 'md',
+            blocks: [
+              {
+                id: `b-${ts}-1`,
+                type: 'card',
+                eyebrow: '01',
+                title: 'Fast & Focused',
+                description: 'Built as pure static HTML with clean responsive layouts for every screen.',
+                align: 'left',
+              },
+              {
+                id: `b-${ts}-2`,
+                type: 'card',
+                eyebrow: '02',
+                title: 'Flexible Grid',
+                description: 'Combine copy, imagery, sliders, and forms in multi-column sections.',
+                align: 'left',
+              },
+              {
+                id: `b-${ts}-3`,
+                type: 'card',
+                eyebrow: '03',
+                title: 'Custom Styling',
+                description: 'Adjust colors, spacing, typography, and section heights effortlessly.',
+                align: 'left',
+              },
+            ],
+          },
+        ],
+      }
+    } else if (preset === 'carousel') {
+      newSection = {
+        id: `sec-${ts}`,
+        name: 'Gallery Carousel',
+        slug: `gallery-${sections.length + 1}`,
+        paddingY: 'md',
+        containers: [
+          {
+            id: `con-${ts}`,
+            layout: 'stack',
+            alignment: 'center',
+            paddingY: 'md',
+            blocks: [
+              {
+                id: `b-${ts}-1`,
+                type: 'carousel',
+                aspectRatio: 'video',
+                showArrows: true,
+                showDots: true,
+                autoplay: false,
+                intervalMs: 4000,
+                align: 'center',
+                slides: [
+                  {
+                    id: `sl-${ts}-1`,
+                    url: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1200&q=80',
+                    alt: 'Mountain landscape',
+                    title: 'Alpine Series',
+                    caption: 'Shot on medium format at dawn.',
+                  },
+                  {
+                    id: `sl-${ts}-2`,
+                    url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=80',
+                    alt: 'Modern architecture',
+                    title: 'Form & Glass',
+                    caption: 'Architectural study in natural light.',
+                  },
+                  {
+                    id: `sl-${ts}-3`,
+                    url: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=1200&q=80',
+                    alt: 'Creative desk',
+                    title: 'Studio Process',
+                    caption: 'Behind the scenes in the studio.',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }
+    } else if (preset === 'cta') {
+      newSection = {
+        id: `sec-${ts}`,
+        name: 'Call to Action',
+        slug: `cta-${sections.length + 1}`,
+        paddingY: 'lg',
+        containers: [
+          {
+            id: `con-${ts}`,
+            layout: 'stack',
+            alignment: 'center',
+            paddingY: 'md',
+            blocks: [
+              {
+                id: `b-${ts}-1`,
+                type: 'heading',
+                text: 'Ready to start your next project?',
+                level: 'h2',
+                align: 'center',
+              },
+              {
+                id: `b-${ts}-2`,
+                type: 'text',
+                content: 'Reach out today for availability, rates, and timelines.',
+                size: 'lg',
+                align: 'center',
+              },
+              {
+                id: `b-${ts}-3`,
+                type: 'button',
+                label: 'Get in Touch',
+                url: '#contact',
+                variant: 'primary',
+                size: 'md',
+                target: '_self',
+                align: 'center',
+              },
+            ],
+          },
+        ],
+      }
+    } else {
+      newSection = {
+        id: `sec-${ts}`,
+        name: `Section ${sections.length + 1}`,
+        slug: `section-${sections.length + 1}`,
+        paddingY: 'md',
+        containers: [
+          {
+            id: `con-${ts}`,
+            layout: 'stack',
+            alignment: 'center',
+            paddingY: 'md',
+            blocks: [
+              {
+                id: `b-${ts}-1`,
+                type: 'heading',
+                text: 'New Section Heading',
+                level: 'h2',
+                align: 'left',
+              },
+              {
+                id: `b-${ts}-2`,
+                type: 'text',
+                content: 'Add paragraphs, images, cards, carousels, or forms to this section.',
+                size: 'base',
+                align: 'left',
+              },
+            ],
+          },
+        ],
+      }
+    }
+
+    sections.push(newSection)
+    if (activePage?.isHome || (!activePage && newDoc.sections)) {
+      newDoc.sections = activePage ? activePage.sections : newDoc.sections
+    }
+
+    set({
+      past: [...past.slice(-49), doc],
+      future: [],
+      doc: newDoc,
+      selectedSectionId: newSection.id,
+      selectedBlockId: null,
+      selectedArea: null,
+    })
+  },
+
+  removeSection: (sectionId) => {
+    const { doc, past, activePageId, selectedSectionId } = get()
+    const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
+    const activePage = newDoc.pages?.find((p) => p.id === activePageId) || newDoc.pages?.[0]
+    const sections = activePage ? activePage.sections : newDoc.sections
+    if (sections.length <= 1) return
+
+    const filtered = sections.filter((s) => s.id !== sectionId)
+    if (activePage) {
+      activePage.sections = filtered
+      if (activePage.isHome) newDoc.sections = filtered
+    } else {
+      newDoc.sections = filtered
+    }
+
+    set({
+      past: [...past.slice(-49), doc],
+      future: [],
+      doc: newDoc,
+      selectedSectionId: selectedSectionId === sectionId ? null : selectedSectionId,
+      selectedBlockId: null,
+    })
+  },
+
+  moveSection: (sectionId, direction) => {
+    const { doc, past, activePageId } = get()
+    const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
+    const activePage = newDoc.pages?.find((p) => p.id === activePageId) || newDoc.pages?.[0]
+    const sections = activePage ? activePage.sections : newDoc.sections
+    const idx = sections.findIndex((s) => s.id === sectionId)
+    if (idx === -1) return
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1
+    if (targetIdx < 0 || targetIdx >= sections.length) return
+
+    const temp = sections[idx]
+    sections[idx] = sections[targetIdx]
+    sections[targetIdx] = temp
+
+    if (activePage?.isHome || (!activePage && newDoc.sections)) {
+      newDoc.sections = activePage ? activePage.sections : newDoc.sections
+    }
+
+    set({
+      past: [...past.slice(-49), doc],
+      future: [],
+      doc: newDoc,
+    })
+  },
+
+  duplicateSection: (sectionId) => {
+    const { doc, past, activePageId } = get()
+    const newDoc = JSON.parse(JSON.stringify(doc)) as DocumentAST
+    const activePage = newDoc.pages?.find((p) => p.id === activePageId) || newDoc.pages?.[0]
+    const sections = activePage ? activePage.sections : newDoc.sections
+    const idx = sections.findIndex((s) => s.id === sectionId)
+    if (idx === -1) return
+
+    const clone = JSON.parse(JSON.stringify(sections[idx])) as Section
+    const ts = Date.now().toString(36)
+    clone.id = `sec-${ts}`
+    clone.name = `${clone.name} (Copy)`
+    clone.slug = `${clone.slug}-copy-${ts.slice(-3)}`
+    for (const c of clone.containers) {
+      c.id = `con-${ts}-${Math.random().toString(36).slice(2, 5)}`
+      for (const b of c.blocks) {
+        b.id = `b-${ts}-${Math.random().toString(36).slice(2, 6)}`
+      }
+    }
+    sections.splice(idx + 1, 0, clone)
+
+    if (activePage?.isHome || (!activePage && newDoc.sections)) {
+      newDoc.sections = activePage ? activePage.sections : newDoc.sections
+    }
+
+    set({
+      past: [...past.slice(-49), doc],
+      future: [],
+      doc: newDoc,
+      selectedSectionId: clone.id,
+      selectedBlockId: null,
+    })
   },
 
   updateTheme: (themeUpdates) => {

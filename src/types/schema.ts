@@ -111,12 +111,61 @@ export const FormBlockSchema = BaseBlockSchema.extend({
 })
 export type FormBlock = z.infer<typeof FormBlockSchema>
 
+// Carousel / Image Slider Block
+export const CarouselSlideSchema = z.object({
+  id: z.string(),
+  url: z.string(),
+  alt: z.string().default('Slide image'),
+  title: z.string().optional(),
+  caption: z.string().optional(),
+})
+export type CarouselSlide = z.infer<typeof CarouselSlideSchema>
+
+export const CarouselBlockSchema = BaseBlockSchema.extend({
+  type: z.literal('carousel'),
+  slides: z.array(CarouselSlideSchema).default([]),
+  aspectRatio: z.enum(['auto', 'video', 'square', 'portrait']).default('video'),
+  showArrows: z.boolean().default(true),
+  showDots: z.boolean().default(true),
+  autoplay: z.boolean().default(false),
+  intervalMs: z.number().default(4000),
+})
+export type CarouselBlock = z.infer<typeof CarouselBlockSchema>
+
+// Feature / Editorial Card Block
+export const CardBlockSchema = BaseBlockSchema.extend({
+  type: z.literal('card'),
+  eyebrow: z.string().optional(),
+  title: z.string().default('Card Title'),
+  description: z.string().default('Short supporting description goes here.'),
+  imageUrl: z.string().optional(),
+  buttonLabel: z.string().optional(),
+  buttonUrl: z.string().optional(),
+  backgroundColor: z.string().optional(),
+  textColor: z.string().optional(),
+  borderColor: z.string().optional(),
+})
+export type CardBlock = z.infer<typeof CardBlockSchema>
+
+// Testimonial / Quote Block
+export const TestimonialBlockSchema = BaseBlockSchema.extend({
+  type: z.literal('testimonial'),
+  quote: z.string().default('Working with this team completely elevated our online presence.'),
+  author: z.string().default('Alex Rivera'),
+  role: z.string().default('Founder, Studio North'),
+  avatarUrl: z.string().optional(),
+})
+export type TestimonialBlock = z.infer<typeof TestimonialBlockSchema>
+
 // Union of all available Block Elements
 export const BlockSchema = z.discriminatedUnion('type', [
   HeadingBlockSchema,
   TextBlockSchema,
   ButtonBlockSchema,
   ImageBlockSchema,
+  CarouselBlockSchema,
+  CardBlockSchema,
+  TestimonialBlockSchema,
   DividerBlockSchema,
   SpacerBlockSchema,
   EmbedBlockSchema,
@@ -128,6 +177,9 @@ export type Block = z.infer<typeof BlockSchema>
 export const ContainerSchema = z.object({
   id: z.string(),
   layout: z.enum(['stack', 'columns-2', 'columns-3']).default('stack'),
+  columnRatio: z.enum(['equal', '1-2', '2-1']).optional(),
+  verticalAlign: z.enum(['start', 'center', 'end']).optional(),
+  gap: z.enum(['sm', 'md', 'lg']).optional(),
   alignment: z.enum(['left', 'center', 'right']).default('center'),
   paddingY: z.enum(['none', 'sm', 'md', 'lg', 'xl']).default('md'),
   blocks: z.array(BlockSchema).default([]),
@@ -139,8 +191,15 @@ export const SectionSchema = z.object({
   name: z.string().default('Section'),
   slug: z.string().default('home'), // for anchor jumps like #about, #contact
   backgroundColor: z.string().optional(),
+  backgroundImage: z.string().optional(),
+  backgroundOverlay: z.number().optional(), // 0 - 90 (%)
+  backgroundOverlayColor: z.string().optional(),
+  backgroundPosition: z.enum(['center', 'top', 'bottom']).optional(),
   textColor: z.string().optional(),
   paddingY: z.enum(['none', 'sm', 'md', 'lg']).optional(),
+  minHeight: z.number().optional(),
+  marginTop: z.number().optional(), // negative values overlap the section above
+  zIndex: z.number().optional(),
   containers: z.array(ContainerSchema).default([]),
 })
 export type Section = z.infer<typeof SectionSchema>

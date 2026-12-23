@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useEditorStore } from '../store/editorStore'
-import type { Block, ImageBlock, Theme } from '../types/schema'
+import type { Block, CarouselBlock, ImageBlock, Theme } from '../types/schema'
 import { uploadImageFile } from '../utils/upload'
 
 export function Inspector() {
@@ -30,6 +30,7 @@ export function Inspector() {
     updateBlock,
     updateTheme,
     updateSection,
+    updateContainer,
     updateNavbar,
     updateFooter,
     getActiveSections,
@@ -530,6 +531,298 @@ export function Inspector() {
               ))}
             </div>
           </div>
+
+          <div className="pt-2 border-t border-zinc-100 space-y-3">
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Columns Layout</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'stack', label: '1 Col' },
+                    { id: 'columns-2', label: '2 Col' },
+                    { id: 'columns-3', label: '3 Col' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateContainer(selectedSection.id, { layout: opt.id })}
+                    className={`py-1.5 text-xs font-medium rounded border cursor-pointer ${
+                      (selectedSection.containers[0]?.layout || 'stack') === opt.id
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(selectedSection.containers[0]?.layout || 'stack') === 'columns-2' && (
+              <div>
+                <label className="block text-zinc-600 font-medium mb-1">Split Ratio</label>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'equal', label: '1 : 1' },
+                      { id: '1-2', label: '1 : 2' },
+                      { id: '2-1', label: '2 : 1' },
+                    ] as const
+                  ).map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => updateContainer(selectedSection.id, { columnRatio: r.id })}
+                      className={`py-1.5 text-xs font-medium rounded border cursor-pointer ${
+                        (selectedSection.containers[0]?.columnRatio || 'equal') === r.id
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(selectedSection.containers[0]?.layout || 'stack') !== 'stack' && (
+              <div>
+                <label className="block text-zinc-600 font-medium mb-1">Vertical Align</label>
+                <div className="grid grid-cols-3 gap-1">
+                  {(['start', 'center', 'end'] as const).map((va) => (
+                    <button
+                      key={va}
+                      type="button"
+                      onClick={() => updateContainer(selectedSection.id, { verticalAlign: va })}
+                      className={`py-1.5 text-xs font-medium rounded border capitalize cursor-pointer ${
+                        (selectedSection.containers[0]?.verticalAlign || 'start') === va
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+                      }`}
+                    >
+                      {va}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Item Spacing (Gap)</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(['sm', 'md', 'lg'] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => updateContainer(selectedSection.id, { gap: g })}
+                    className={`py-1.5 text-xs font-medium rounded border uppercase cursor-pointer ${
+                      (selectedSection.containers[0]?.gap || 'md') === g
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-zinc-600 font-medium">Min Height (px)</label>
+                {selectedSection.minHeight && (
+                  <button
+                    type="button"
+                    onClick={() => updateSection(selectedSection.id, { minHeight: undefined })}
+                    className="text-[10px] text-blue-600 hover:underline cursor-pointer"
+                  >
+                    Auto
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={80}
+                  max={900}
+                  step={10}
+                  value={selectedSection.minHeight || 240}
+                  onChange={(e) =>
+                    updateSection(selectedSection.id, { minHeight: Number(e.target.value) }, false)
+                  }
+                  className="flex-1"
+                />
+                <span className="font-mono text-[11px] text-zinc-600 w-12 text-right">
+                  {selectedSection.minHeight ? `${selectedSection.minHeight}px` : 'Auto'}
+                </span>
+              </div>
+              <p className="text-[10px] text-zinc-400 mt-1">
+                Tip: You can also drag the bottom edge of any section on the canvas.
+              </p>
+            </div>
+          </div>
+
+          {/* Background Image & Overlay (Text on top of Image) */}
+          <div className="pt-2 border-t border-zinc-100 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-zinc-700">Background Image</span>
+              {selectedSection.backgroundImage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSection(selectedSection.id, {
+                      backgroundImage: undefined,
+                      backgroundOverlay: undefined,
+                    })
+                  }
+                  className="text-[10px] text-red-600 hover:underline cursor-pointer"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={selectedSection.backgroundImage || ''}
+                onChange={(e) =>
+                  updateSection(selectedSection.id, {
+                    backgroundImage: e.target.value || undefined,
+                    backgroundOverlay:
+                      selectedSection.backgroundOverlay ?? (e.target.value ? 40 : undefined),
+                  })
+                }
+                placeholder="Paste image URL..."
+                className="flex-1 min-w-0 p-1.5 border border-zinc-200 rounded-md font-mono text-[10px]"
+              />
+              <label className="px-2 py-1.5 rounded-md bg-zinc-900 hover:bg-black text-white text-[10px] font-semibold cursor-pointer shrink-0">
+                Upload
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    const res = await uploadImageFile(file)
+                    if (res.success && res.url) {
+                      updateSection(selectedSection.id, {
+                        backgroundImage: res.url,
+                        backgroundOverlay: selectedSection.backgroundOverlay ?? 40,
+                      })
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            {selectedSection.backgroundImage && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-1">
+                  {(['top', 'center', 'bottom'] as const).map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() => updateSection(selectedSection.id, { backgroundPosition: pos })}
+                      className={`py-1 text-[10px] font-medium rounded border capitalize cursor-pointer ${
+                        (selectedSection.backgroundPosition || 'center') === pos
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-zinc-200 text-zinc-700'
+                      }`}
+                    >
+                      {pos}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={selectedSection.backgroundOverlayColor || '#000000'}
+                    onChange={(e) =>
+                      updateSection(selectedSection.id, { backgroundOverlayColor: e.target.value })
+                    }
+                    className="w-7 h-7 rounded border border-zinc-200 cursor-pointer p-0 bg-white shrink-0"
+                    title="Overlay Color"
+                  />
+                  <div className="flex-1">
+                    <div className="flex justify-between text-[10px] text-zinc-500 mb-0.5">
+                      <span>Overlay Tint</span>
+                      <span className="font-mono">{selectedSection.backgroundOverlay ?? 0}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={90}
+                      step={5}
+                      value={selectedSection.backgroundOverlay ?? 0}
+                      onChange={(e) =>
+                        updateSection(
+                          selectedSection.id,
+                          { backgroundOverlay: Number(e.target.value) },
+                          false
+                        )
+                      }
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section Overlap / Layering (Stack on top of section above) */}
+          <div className="pt-2 border-t border-zinc-100 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-zinc-700">Overlap / Layering</span>
+              {(selectedSection.marginTop || selectedSection.zIndex) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSection(selectedSection.id, { marginTop: undefined, zIndex: undefined })
+                  }
+                  className="text-[10px] text-blue-600 hover:underline cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+            <div>
+              <div className="flex justify-between text-[10px] text-zinc-500 mb-0.5">
+                <span>Vertical Offset (negative overlaps above)</span>
+                <span className="font-mono">{selectedSection.marginTop ?? 0}px</span>
+              </div>
+              <input
+                type="range"
+                min={-240}
+                max={120}
+                step={8}
+                value={selectedSection.marginTop ?? 0}
+                onChange={(e) =>
+                  updateSection(
+                    selectedSection.id,
+                    { marginTop: Number(e.target.value) },
+                    false
+                  )
+                }
+                className="w-full"
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-zinc-600">
+              <span>Layer Order (z-index)</span>
+              <input
+                type="number"
+                value={selectedSection.zIndex ?? 0}
+                onChange={(e) =>
+                  updateSection(selectedSection.id, { zIndex: Number(e.target.value) })
+                }
+                className="w-16 px-2 py-1 border border-zinc-200 rounded text-right font-mono text-[11px]"
+              />
+            </div>
+          </div>
         </div>
       </aside>
     )
@@ -981,6 +1274,239 @@ export function Inspector() {
           />
         )}
 
+        {/* Carousel Block Editor */}
+        {selectedBlock.type === 'carousel' && (
+          <CarouselInspector
+            block={selectedBlock}
+            onUpdate={(updates) => updateBlock(selectedBlock!.id, updates)}
+          />
+        )}
+
+        {/* Feature Card Block Editor */}
+        {selectedBlock.type === 'card' && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Eyebrow (optional)</label>
+              <input
+                type="text"
+                value={selectedBlock.eyebrow || ''}
+                onChange={(e) => updateBlock(selectedBlock!.id, { eyebrow: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md"
+                placeholder="01 / Feature"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Title</label>
+              <input
+                type="text"
+                value={selectedBlock.title}
+                onChange={(e) => updateBlock(selectedBlock!.id, { title: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Description</label>
+              <textarea
+                rows={3}
+                value={selectedBlock.description}
+                onChange={(e) => updateBlock(selectedBlock!.id, { description: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Image URL (optional)</label>
+              <input
+                type="text"
+                value={selectedBlock.imageUrl || ''}
+                onChange={(e) => updateBlock(selectedBlock!.id, { imageUrl: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md font-mono text-[11px]"
+                placeholder="https://..."
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-zinc-600 font-medium mb-1">Button Label</label>
+                <input
+                  type="text"
+                  value={selectedBlock.buttonLabel || ''}
+                  onChange={(e) => updateBlock(selectedBlock!.id, { buttonLabel: e.target.value })}
+                  className="w-full p-1.5 border border-zinc-200 rounded-md"
+                  placeholder="Learn more"
+                />
+              </div>
+              <div>
+                <label className="block text-zinc-600 font-medium mb-1">Button URL</label>
+                <input
+                  type="text"
+                  value={selectedBlock.buttonUrl || ''}
+                  onChange={(e) => updateBlock(selectedBlock!.id, { buttonUrl: e.target.value })}
+                  className="w-full p-1.5 border border-zinc-200 rounded-md font-mono text-[11px]"
+                  placeholder="/about"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-zinc-100">
+              <div>
+                <label className="block text-[10px] text-zinc-500 mb-1">BG Color</label>
+                <input
+                  type="color"
+                  value={selectedBlock.backgroundColor || doc.theme.backgroundColor}
+                  onChange={(e) => updateBlock(selectedBlock!.id, { backgroundColor: e.target.value })}
+                  className="w-full h-7 rounded border border-zinc-200 cursor-pointer p-0 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-zinc-500 mb-1">Text</label>
+                <input
+                  type="color"
+                  value={selectedBlock.textColor || doc.theme.textColor}
+                  onChange={(e) => updateBlock(selectedBlock!.id, { textColor: e.target.value })}
+                  className="w-full h-7 rounded border border-zinc-200 cursor-pointer p-0 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-zinc-500 mb-1">Border</label>
+                <input
+                  type="color"
+                  value={selectedBlock.borderColor || '#a1a1aa'}
+                  onChange={(e) => updateBlock(selectedBlock!.id, { borderColor: e.target.value })}
+                  className="w-full h-7 rounded border border-zinc-200 cursor-pointer p-0 bg-white"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Testimonial Block Editor */}
+        {selectedBlock.type === 'testimonial' && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Quote</label>
+              <textarea
+                rows={4}
+                value={selectedBlock.quote}
+                onChange={(e) => updateBlock(selectedBlock!.id, { quote: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Author Name</label>
+              <input
+                type="text"
+                value={selectedBlock.author}
+                onChange={(e) => updateBlock(selectedBlock!.id, { author: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Role / Company</label>
+              <input
+                type="text"
+                value={selectedBlock.role}
+                onChange={(e) => updateBlock(selectedBlock!.id, { role: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Avatar URL (optional)</label>
+              <input
+                type="text"
+                value={selectedBlock.avatarUrl || ''}
+                onChange={(e) => updateBlock(selectedBlock!.id, { avatarUrl: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md font-mono text-[11px]"
+                placeholder="https://..."
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Video / Embed Block Editor */}
+        {selectedBlock.type === 'embed' && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Video / Embed URL</label>
+              <input
+                type="text"
+                value={selectedBlock.url}
+                onChange={(e) => updateBlock(selectedBlock!.id, { url: e.target.value })}
+                className="w-full p-2 border border-zinc-200 rounded-md font-mono text-[11px]"
+                placeholder="YouTube, Vimeo, or .mp4 URL..."
+              />
+              <p className="text-[10px] text-zinc-400 mt-1">
+                Paste any YouTube watch link, Vimeo link, or direct .mp4 video URL.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Divider Block Editor */}
+        {selectedBlock.type === 'divider' && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Style</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(['solid', 'dashed', 'dotted'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => updateBlock(selectedBlock!.id, { style: s })}
+                    className={`py-1.5 text-xs capitalize rounded border cursor-pointer ${
+                      selectedBlock.style === s
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-200 text-zinc-700'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Thickness ({selectedBlock.thickness}px)</label>
+              <input
+                type="range"
+                min={1}
+                max={8}
+                value={selectedBlock.thickness}
+                onChange={(e) => updateBlock(selectedBlock!.id, { thickness: Number(e.target.value) })}
+                className="w-full"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-600 font-medium mb-1">Color</label>
+              <input
+                type="color"
+                value={selectedBlock.color || doc.theme.textColor}
+                onChange={(e) => updateBlock(selectedBlock!.id, { color: e.target.value })}
+                className="w-10 h-8 rounded border border-zinc-200 cursor-pointer p-0 bg-white"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Spacer Block Editor */}
+        {selectedBlock.type === 'spacer' && (
+          <div className="space-y-2">
+            <label className="block text-zinc-600 font-medium">Height</label>
+            <div className="grid grid-cols-4 gap-1">
+              {(['sm', 'md', 'lg', 'xl'] as const).map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => updateBlock(selectedBlock!.id, { height: h })}
+                  className={`py-1.5 text-xs uppercase rounded border font-semibold cursor-pointer ${
+                    selectedBlock.height === h
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-zinc-200 text-zinc-700'
+                  }`}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Form Block Editor */}
         {selectedBlock.type === 'form' && (
           <div className="space-y-4">
@@ -1383,6 +1909,173 @@ function ImageStudioInspector({
           placeholder="Photo credit or caption..."
           className="w-full p-2 border border-zinc-200 rounded-md"
         />
+      </div>
+    </div>
+  )
+}
+
+function CarouselInspector({
+  block,
+  onUpdate,
+}: {
+  block: CarouselBlock
+  onUpdate: (updates: Partial<CarouselBlock>) => void
+}) {
+  const [uploadingId, setUploadingId] = useState<string | null>(null)
+  const slides = block.slides || []
+
+  const handleSlideUpload = async (slideId: string, file: File) => {
+    setUploadingId(slideId)
+    const res = await uploadImageFile(file)
+    setUploadingId(null)
+    if (res.success && res.url) {
+      onUpdate({
+        slides: slides.map((s) =>
+          s.id === slideId ? { ...s, url: res.url, alt: file.name.replace(/\.[^/.]+$/, '') } : s
+        ),
+      })
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <label className="block text-zinc-600 font-medium mb-1">Aspect Ratio</label>
+        <div className="grid grid-cols-4 gap-1">
+          {(['video', 'square', 'portrait', 'auto'] as const).map((ar) => (
+            <button
+              key={ar}
+              type="button"
+              onClick={() => onUpdate({ aspectRatio: ar })}
+              className={`py-1 text-[11px] capitalize rounded border cursor-pointer ${
+                (block.aspectRatio || 'video') === ar
+                  ? 'border-zinc-900 bg-zinc-900 text-white'
+                  : 'border-zinc-200 text-zinc-700'
+              }`}
+            >
+              {ar}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="flex items-center justify-between text-zinc-700 cursor-pointer">
+          <span>Show Prev / Next Arrows</span>
+          <input
+            type="checkbox"
+            checked={block.showArrows !== false}
+            onChange={(e) => onUpdate({ showArrows: e.target.checked })}
+          />
+        </label>
+        <label className="flex items-center justify-between text-zinc-700 cursor-pointer">
+          <span>Show Slide Dots</span>
+          <input
+            type="checkbox"
+            checked={block.showDots !== false}
+            onChange={(e) => onUpdate({ showDots: e.target.checked })}
+          />
+        </label>
+        <label className="flex items-center justify-between text-zinc-700 cursor-pointer">
+          <span>Autoplay Slides</span>
+          <input
+            type="checkbox"
+            checked={!!block.autoplay}
+            onChange={(e) => onUpdate({ autoplay: e.target.checked })}
+          />
+        </label>
+      </div>
+
+      <div className="pt-2 border-t border-zinc-200 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold text-zinc-700">Slides ({slides.length})</span>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdate({
+                slides: [
+                  ...slides,
+                  {
+                    id: `sl-${Date.now()}`,
+                    url: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=1200&q=80',
+                    alt: 'New slide',
+                    title: 'New Slide',
+                    caption: '',
+                  },
+                ],
+              })
+            }
+            className="flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Add Slide
+          </button>
+        </div>
+
+        {slides.map((slide, idx) => (
+          <div key={slide.id} className="p-2 rounded-lg border border-zinc-200 bg-zinc-50 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <img src={slide.url} alt={slide.alt} className="w-10 h-7 object-cover rounded border border-zinc-200 shrink-0" />
+                <span className="text-[11px] font-semibold text-zinc-700 truncate">Slide {idx + 1}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <label className="px-1.5 py-0.5 rounded bg-white border border-zinc-200 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer">
+                  {uploadingId === slide.id ? '…' : 'Upload'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) handleSlideUpload(slide.id, f)
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => onUpdate({ slides: slides.filter((_, i) => i !== idx) })}
+                  className="p-1 text-zinc-400 hover:text-red-600 cursor-pointer"
+                  title="Remove slide"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            <input
+              type="text"
+              value={slide.url}
+              onChange={(e) =>
+                onUpdate({
+                  slides: slides.map((s) => (s.id === slide.id ? { ...s, url: e.target.value } : s)),
+                })
+              }
+              placeholder="Image URL"
+              className="w-full px-2 py-1 text-[10px] font-mono border border-zinc-200 rounded bg-white"
+            />
+            <input
+              type="text"
+              value={slide.title || ''}
+              onChange={(e) =>
+                onUpdate({
+                  slides: slides.map((s) => (s.id === slide.id ? { ...s, title: e.target.value } : s)),
+                })
+              }
+              placeholder="Slide title (optional)"
+              className="w-full px-2 py-1 text-[11px] border border-zinc-200 rounded bg-white"
+            />
+            <input
+              type="text"
+              value={slide.caption || ''}
+              onChange={(e) =>
+                onUpdate({
+                  slides: slides.map((s) => (s.id === slide.id ? { ...s, caption: e.target.value } : s)),
+                })
+              }
+              placeholder="Caption (optional)"
+              className="w-full px-2 py-1 text-[11px] border border-zinc-200 rounded bg-white"
+            />
+          </div>
+        ))}
       </div>
     </div>
   )

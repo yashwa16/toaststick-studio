@@ -7,6 +7,7 @@ import { Dashboard } from './components/Dashboard'
 import { Inspector } from './components/Inspector'
 import { LandingPage } from './components/LandingPage'
 import { LeftSidebar } from './components/LeftSidebar'
+import { NotFoundPage } from './components/NotFoundPage'
 import { PricingModal } from './components/PricingModal'
 import { PublishModal } from './components/PublishModal'
 import { TemplateModal } from './components/TemplateModal'
@@ -16,13 +17,14 @@ import { useAuthStore } from './store/authStore'
 import { useEditorStore } from './store/editorStore'
 import type { DocumentAST } from './types/schema'
 
-type AppView = 'landing' | 'dashboard' | 'studio'
+type AppView = 'landing' | 'dashboard' | 'studio' | 'not-found'
 
 function getInitialView(): AppView {
-  const path = window.location.pathname
-  if (path.startsWith('/studio')) return 'studio'
-  if (path.startsWith('/dashboard')) return 'dashboard'
-  return 'landing'
+  const path = window.location.pathname.replace(/\/+$/, '') || '/'
+  if (path === '/' || path === '/index.html') return 'landing'
+  if (path === '/studio') return 'studio'
+  if (path === '/dashboard') return 'dashboard'
+  return 'not-found'
 }
 
 export function App() {
@@ -33,11 +35,13 @@ export function App() {
   const [isPricingOpen, setIsPricingOpen] = useState(false)
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
+  const [isLeftDrawerOpen, setIsLeftDrawerOpen] = useState(false)
+  const [isRightDrawerOpen, setIsRightDrawerOpen] = useState(false)
 
   const { loadDoc } = useEditorStore()
   const { isAuthenticated, token, checkAuth, refreshUserCredits } = useAuthStore()
 
-  const setView = (nextView: AppView) => {
+  const setView = (nextView: 'landing' | 'dashboard' | 'studio') => {
     setViewState(nextView)
     const targetPath = nextView === 'landing' ? '/' : `/${nextView}`
     if (window.location.pathname !== targetPath) {
@@ -123,6 +127,15 @@ export function App() {
     setView('studio')
   }
 
+  if (view === 'not-found') {
+    return (
+      <NotFoundPage
+        onGoHome={() => setView('landing')}
+        onOpenStudio={() => handleOpenEditor()}
+      />
+    )
+  }
+
   if (view === 'landing') {
     return (
       <>
@@ -183,11 +196,52 @@ export function App() {
         onOpenAuth={handleOpenAuth}
         onOpenPricing={() => setIsPricingOpen(true)}
         onOpenTemplates={() => setIsTemplateModalOpen(true)}
+        onToggleLeftSidebar={() => {
+          setIsLeftDrawerOpen((prev) => !prev)
+          setIsRightDrawerOpen(false)
+        }}
+        onToggleRightSidebar={() => {
+          setIsRightDrawerOpen((prev) => !prev)
+          setIsLeftDrawerOpen(false)
+        }}
       />
       <div className="flex flex-1 overflow-hidden relative">
-        <LeftSidebar />
+        {/* Desktop Left Sidebar */}
+        <div className="hidden lg:flex shrink-0">
+          <LeftSidebar />
+        </div>
+
+        {/* Mobile Left Drawer */}
+        {isLeftDrawerOpen && (
+          <div
+            className="lg:hidden fixed inset-0 top-14 z-40 flex bg-black/40"
+            onClick={() => setIsLeftDrawerOpen(false)}
+          >
+            <div className="h-full bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <LeftSidebar />
+            </div>
+          </div>
+        )}
+
         <Canvas />
-        <Inspector />
+
+        {/* Desktop Right Sidebar */}
+        <div className="hidden lg:flex shrink-0">
+          <Inspector />
+        </div>
+
+        {/* Mobile Right Drawer */}
+        {isRightDrawerOpen && (
+          <div
+            className="lg:hidden fixed inset-0 top-14 z-40 flex justify-end bg-black/40"
+            onClick={() => setIsRightDrawerOpen(false)}
+          >
+            <div className="h-full bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <Inspector />
+            </div>
+          </div>
+        )}
+
         <AIChatDock
           onOpenAuth={handleOpenAuth}
           onOpenPricing={() => setIsPricingOpen(true)}

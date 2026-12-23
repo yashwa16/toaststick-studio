@@ -11,6 +11,7 @@ import {
   Shield,
   Smartphone,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -128,6 +129,22 @@ export function LandingPage({
   const [sandboxTemplateId, setSandboxTemplateId] = useState<number | null>(null)
   const [sandboxViewport, setSandboxViewport] = useState<'desktop' | 'mobile'>('desktop')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
+  const [previewTemplate, setPreviewTemplate] = useState<ApiTemplate | null>(null)
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop')
+
+  useEffect(() => {
+    if (!previewTemplate) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewTemplate(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [previewTemplate])
 
   useEffect(() => {
     const fetchLandingData = async () => {
@@ -529,7 +546,13 @@ export function LandingPage({
               key={tpl.id}
               className="group bg-white rounded-2xl border border-zinc-200/80 overflow-hidden hover:shadow-md transition flex flex-col"
             >
-              <div className="aspect-[16/10] bg-zinc-100 relative overflow-hidden">
+              <div
+                onClick={() => {
+                  setPreviewViewport('desktop')
+                  setPreviewTemplate(tpl)
+                }}
+                className="aspect-[16/10] bg-zinc-100 relative overflow-hidden cursor-pointer"
+              >
                 {tpl.thumbnail_url ? (
                   <img
                     src={tpl.thumbnail_url}
@@ -542,6 +565,12 @@ export function LandingPage({
                     {tpl.name}
                   </div>
                 )}
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition flex items-center justify-center">
+                  <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-zinc-900 text-xs font-semibold shadow-md">
+                    <Eye className="w-3.5 h-3.5" />
+                    Preview
+                  </span>
+                </div>
                 <div className="absolute top-3 right-3">
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-xs text-zinc-800 shadow-2xs">
                     {tpl.tier}
@@ -571,8 +600,8 @@ export function LandingPage({
                   </button>
                   <button
                     onClick={() => {
-                      setSandboxTemplateId(tpl.id)
-                      window.scrollTo({ top: 420, behavior: 'smooth' })
+                      setPreviewViewport('desktop')
+                      setPreviewTemplate(tpl)
                     }}
                     className="py-2 px-3 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
                   >
@@ -771,6 +800,107 @@ export function LandingPage({
           <span>{content.footer.copyright_text}</span>
         </div>
       </footer>
+
+      {/* Interactive Template Preview Modal */}
+      {previewTemplate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-2 sm:p-5"
+          onClick={() => setPreviewTemplate(null)}
+        >
+          <div
+            className="w-full max-w-6xl h-[92vh] bg-white rounded-2xl shadow-2xl border border-zinc-200 flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="px-4 sm:px-6 py-3.5 border-b border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-bold text-zinc-900 truncate">
+                    {previewTemplate.name}
+                  </h3>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 shrink-0">
+                    {previewTemplate.tier}
+                  </span>
+                </div>
+                {previewTemplate.category && (
+                  <p className="text-[11px] text-zinc-500">{previewTemplate.category.name}</p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                {/* Desktop / Mobile Switcher */}
+                <div className="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewViewport('desktop')}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition cursor-pointer ${
+                      previewViewport === 'desktop'
+                        ? 'bg-white text-zinc-900 shadow-xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Desktop</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewViewport('mobile')}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition cursor-pointer ${
+                      previewViewport === 'mobile'
+                        ? 'bg-white text-zinc-900 shadow-xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Phone</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const doc = previewTemplate.document_ast
+                    setPreviewTemplate(null)
+                    onStartBuilding(doc)
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-black text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  {content.templates_section.use_button_label}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPreviewTemplate(null)}
+                  className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition cursor-pointer"
+                  aria-label="Close preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Live Multi-Page Preview Frame */}
+            <div className="flex-1 bg-zinc-100 overflow-auto flex justify-center items-start p-0 sm:p-4">
+              <div
+                className={`bg-white h-full transition-all duration-200 overflow-hidden ${
+                  previewViewport === 'mobile'
+                    ? 'w-[375px] max-w-full rounded-2xl shadow-xl border border-zinc-300'
+                    : 'w-full rounded-none sm:rounded-xl shadow-md border-0 sm:border border-zinc-200'
+                }`}
+              >
+                <iframe
+                  key={`${previewTemplate.id}-${previewViewport}`}
+                  title={previewTemplate.name}
+                  srcDoc={compileToStaticHTML(previewTemplate.document_ast, undefined, {
+                    showBranding: true,
+                  })}
+                  className="w-full h-full border-0"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

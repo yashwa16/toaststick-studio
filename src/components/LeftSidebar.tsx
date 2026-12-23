@@ -8,13 +8,16 @@ import {
   Heading,
   Image as ImageIcon,
   Layers,
+  LayoutGrid,
   Mail,
   Minus,
   MousePointerClick,
   Plus,
+  Quote,
   Rows3,
   Sliders,
   Trash2,
+  Video,
   X,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -30,6 +33,7 @@ export function LeftSidebar() {
     renamePage,
     deletePage,
     selectedBlockId,
+    selectedSectionId,
     selectedArea,
     selectBlock,
     selectSection,
@@ -38,6 +42,7 @@ export function LeftSidebar() {
     removeBlock,
     moveBlock,
     duplicateBlock,
+    addSection,
     getActivePage,
     getActiveSections,
   } = useEditorStore()
@@ -51,9 +56,11 @@ export function LeftSidebar() {
 
   const activePage = getActivePage()
   const sections = getActiveSections()
-  const currentSection = sections[0]
-  const currentContainer = currentSection?.containers[0]
-  const blocks = currentContainer?.blocks || []
+  const selectedSectionIdx = Math.max(
+    0,
+    selectedSectionId ? sections.findIndex((s) => s.id === selectedSectionId) : 0
+  )
+  const currentSection = sections[selectedSectionIdx] || sections[0]
 
   const handleAdd = (type: Block['type']) => {
     const id = `b-${Date.now()}`
@@ -70,7 +77,52 @@ export function LeftSidebar() {
         newBlock = { id, type: 'button', label: 'Explore More', url: '#', variant: 'primary', size: 'md', target: '_self', align: 'left' }
         break
       case 'image':
-        newBlock = { id, type: 'image', url: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=800&q=80', alt: 'Abstract art', aspectRatio: 'auto', rounded: 'md', align: 'center' }
+        newBlock = { id, type: 'image', url: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=1200&q=80', alt: 'Abstract art', aspectRatio: 'auto', rounded: 'md', align: 'center' }
+        break
+      case 'carousel':
+        newBlock = {
+          id,
+          type: 'carousel',
+          aspectRatio: 'video',
+          showArrows: true,
+          showDots: true,
+          autoplay: false,
+          intervalMs: 4000,
+          align: 'center',
+          slides: [
+            { id: `sl-${Date.now()}-1`, url: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1200&q=80', alt: 'Slide 1', title: 'Featured Work', caption: 'Short slide caption' },
+            { id: `sl-${Date.now()}-2`, url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=80', alt: 'Slide 2', title: 'Architecture', caption: 'Second slide caption' },
+          ],
+        }
+        break
+      case 'card':
+        newBlock = {
+          id,
+          type: 'card',
+          eyebrow: 'FEATURED',
+          title: 'Service or Feature',
+          description: 'Concise description explaining what makes this offering stand out.',
+          align: 'left',
+        }
+        break
+      case 'testimonial':
+        newBlock = {
+          id,
+          type: 'testimonial',
+          quote: 'Working with this team completely elevated our online presence and conversions.',
+          author: 'Alex Rivera',
+          role: 'Founder, Studio North',
+          align: 'left',
+        }
+        break
+      case 'embed':
+        newBlock = {
+          id,
+          type: 'embed',
+          provider: 'youtube',
+          url: '',
+          align: 'center',
+        }
         break
       case 'divider':
         newBlock = { id, type: 'divider', style: 'solid', thickness: 1, align: 'left' }
@@ -95,7 +147,7 @@ export function LeftSidebar() {
         return
     }
 
-    addBlock(0, 0, newBlock)
+    addBlock(selectedSectionIdx, 0, newBlock)
     setShowAddMenu(false)
   }
 
@@ -317,6 +369,36 @@ export function LeftSidebar() {
             <ImageIcon className="w-3.5 h-3.5 text-zinc-500" /> Image
           </button>
           <button
+            onClick={() => handleAdd('carousel')}
+            className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-zinc-500" /> Carousel
+          </button>
+          <button
+            onClick={() => handleAdd('card')}
+            className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-zinc-500" /> Card
+          </button>
+          <button
+            onClick={() => handleAdd('testimonial')}
+            className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer"
+          >
+            <Quote className="w-3.5 h-3.5 text-zinc-500" /> Quote
+          </button>
+          <button
+            onClick={() => handleAdd('embed')}
+            className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer"
+          >
+            <Video className="w-3.5 h-3.5 text-zinc-500" /> Video
+          </button>
+          <button
+            onClick={() => handleAdd('spacer')}
+            className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer"
+          >
+            <Rows3 className="w-3.5 h-3.5 text-zinc-500" /> Spacer
+          </button>
+          <button
             onClick={() => handleAdd('divider')}
             className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer"
           >
@@ -324,116 +406,141 @@ export function LeftSidebar() {
           </button>
           <button
             onClick={() => handleAdd('form')}
-            className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer"
+            className="flex items-center gap-2 p-2 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-zinc-900 transition text-left cursor-pointer col-span-2"
           >
-            <Mail className="w-3.5 h-3.5 text-zinc-500" /> Form
+            <Mail className="w-3.5 h-3.5 text-zinc-500" /> Contact Form
           </button>
         </div>
       )}
 
-      {/* Block Tree List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1">
-        {blocks.map((block, index) => {
-          const isSelected = selectedBlockId === block.id
-          const isFirst = index === 0
-          const isLast = index === blocks.length - 1
-
+      {/* Multi-Section & Block Tree List */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-3">
+        {sections.map((section, sIdx) => {
+          const secBlocks = section.containers[0]?.blocks || []
+          const isSecSelected = selectedSectionId === section.id
           return (
-            <div
-              key={block.id}
-              onClick={() => selectBlock(block.id)}
-              className={`group flex items-center justify-between p-2 rounded-lg text-xs font-medium cursor-pointer transition ${
-                isSelected
-                  ? 'bg-zinc-900 text-white'
-                  : 'text-zinc-700 hover:bg-zinc-100'
-              }`}
-            >
-              <div className="flex items-center gap-2 truncate flex-1 min-w-0 pr-1">
-                {getBlockIcon(block.type)}
-                <span className="truncate">{getBlockSummary(block)}</span>
-              </div>
+            <div key={section.id} className="space-y-1">
+              <button
+                type="button"
+                onClick={() => selectSection(section.id)}
+                className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition cursor-pointer ${
+                  isSecSelected
+                    ? 'bg-purple-100 text-purple-900'
+                    : 'text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700'
+                }`}
+              >
+                <span className="truncate">{section.name || `Section ${sIdx + 1}`}</span>
+                <span className="font-mono opacity-75">
+                  {section.containers[0]?.layout === 'columns-2'
+                    ? '2C'
+                    : section.containers[0]?.layout === 'columns-3'
+                    ? '3C'
+                    : '1C'}
+                </span>
+              </button>
 
-              {/* Action Buttons on Hover/Selection */}
-              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0">
-                <button
-                  type="button"
-                  disabled={isFirst}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    moveBlock(block.id, 'up')
-                  }}
-                  className={`p-0.5 rounded transition ${
-                    isFirst
-                      ? 'opacity-20 cursor-not-allowed'
-                      : isSelected
-                      ? 'hover:bg-zinc-800 text-zinc-300 hover:text-white'
-                      : 'hover:bg-zinc-200 text-zinc-500 hover:text-zinc-900'
-                  }`}
-                  title="Move up"
-                >
-                  <ChevronUp className="w-3.5 h-3.5" />
-                </button>
+              {secBlocks.map((block, index) => {
+                const isSelected = selectedBlockId === block.id
+                const isFirst = index === 0
+                const isLast = index === secBlocks.length - 1
 
-                <button
-                  type="button"
-                  disabled={isLast}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    moveBlock(block.id, 'down')
-                  }}
-                  className={`p-0.5 rounded transition ${
-                    isLast
-                      ? 'opacity-20 cursor-not-allowed'
-                      : isSelected
-                      ? 'hover:bg-zinc-800 text-zinc-300 hover:text-white'
-                      : 'hover:bg-zinc-200 text-zinc-500 hover:text-zinc-900'
-                  }`}
-                  title="Move down"
-                >
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </button>
+                return (
+                  <div
+                    key={block.id}
+                    onClick={() => selectBlock(block.id)}
+                    className={`group flex items-center justify-between p-2 rounded-lg text-xs font-medium cursor-pointer transition ${
+                      isSelected
+                        ? 'bg-zinc-900 text-white'
+                        : 'text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 truncate flex-1 min-w-0 pr-1">
+                      {getBlockIcon(block.type)}
+                      <span className="truncate">{getBlockSummary(block)}</span>
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    duplicateBlock(block.id)
-                  }}
-                  className={`p-0.5 rounded transition ${
-                    isSelected
-                      ? 'hover:bg-zinc-800 text-zinc-300 hover:text-white'
-                      : 'hover:bg-zinc-200 text-zinc-500 hover:text-zinc-900'
-                  }`}
-                  title="Duplicate block"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    removeBlock(block.id)
-                  }}
-                  className={`p-0.5 rounded transition ${
-                    isSelected
-                      ? 'hover:bg-red-950 text-red-400 hover:text-red-300'
-                      : 'hover:bg-red-50 text-zinc-400 hover:text-red-500'
-                  }`}
-                  title="Delete block"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0">
+                      <button
+                        type="button"
+                        disabled={isFirst}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          moveBlock(block.id, 'up')
+                        }}
+                        className={`p-0.5 rounded transition ${
+                          isFirst
+                            ? 'opacity-20 cursor-not-allowed'
+                            : isSelected
+                            ? 'hover:bg-zinc-800 text-zinc-300 hover:text-white'
+                            : 'hover:bg-zinc-200 text-zinc-500 hover:text-zinc-900'
+                        }`}
+                        title="Move up"
+                      >
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isLast}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          moveBlock(block.id, 'down')
+                        }}
+                        className={`p-0.5 rounded transition ${
+                          isLast
+                            ? 'opacity-20 cursor-not-allowed'
+                            : isSelected
+                            ? 'hover:bg-zinc-800 text-zinc-300 hover:text-white'
+                            : 'hover:bg-zinc-200 text-zinc-500 hover:text-zinc-900'
+                        }`}
+                        title="Move down"
+                      >
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          duplicateBlock(block.id)
+                        }}
+                        className={`p-0.5 rounded transition ${
+                          isSelected
+                            ? 'hover:bg-zinc-800 text-zinc-300 hover:text-white'
+                            : 'hover:bg-zinc-200 text-zinc-500 hover:text-zinc-900'
+                        }`}
+                        title="Duplicate block"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          removeBlock(block.id)
+                        }}
+                        className={`p-0.5 rounded transition ${
+                          isSelected
+                            ? 'hover:bg-red-950 text-red-400 hover:text-red-300'
+                            : 'hover:bg-red-50 text-zinc-400 hover:text-red-500'
+                        }`}
+                        title="Delete block"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           )
         })}
 
-        {blocks.length === 0 && (
-          <div className="p-4 text-center text-zinc-400 text-xs">
-            No blocks on this page yet. Click "+ Add" above to start designing.
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => addSection('columns-2')}
+          className="w-full py-1.5 text-[11px] font-semibold rounded-lg border border-dashed border-zinc-300 text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition cursor-pointer flex items-center justify-center gap-1"
+        >
+          <Plus className="w-3 h-3" /> Add Section
+        </button>
       </div>
 
       {/* Add Page Modal Dialog */}
@@ -519,6 +626,10 @@ function getBlockIcon(type: string) {
     case 'text': return <FileText className="w-3.5 h-3.5 shrink-0 opacity-70" />
     case 'button': return <MousePointerClick className="w-3.5 h-3.5 shrink-0 opacity-70" />
     case 'image': return <ImageIcon className="w-3.5 h-3.5 shrink-0 opacity-70" />
+    case 'carousel': return <ImageIcon className="w-3.5 h-3.5 shrink-0 opacity-70" />
+    case 'card': return <LayoutGrid className="w-3.5 h-3.5 shrink-0 opacity-70" />
+    case 'testimonial': return <Quote className="w-3.5 h-3.5 shrink-0 opacity-70" />
+    case 'embed': return <Video className="w-3.5 h-3.5 shrink-0 opacity-70" />
     case 'divider': return <Minus className="w-3.5 h-3.5 shrink-0 opacity-70" />
     case 'form': return <Mail className="w-3.5 h-3.5 shrink-0 opacity-70" />
     default: return <Rows3 className="w-3.5 h-3.5 shrink-0 opacity-70" />
@@ -531,9 +642,13 @@ function getBlockSummary(block: Block): string {
     case 'text': return block.content || 'Text'
     case 'button': return block.label || 'Button'
     case 'image': return 'Image'
+    case 'carousel': return `Carousel (${block.slides?.length || 0})`
+    case 'card': return block.title || 'Card'
+    case 'testimonial': return `Quote: ${block.author}`
+    case 'embed': return 'Video / Embed'
     case 'divider': return 'Divider'
     case 'spacer': return 'Spacer'
     case 'form': return 'Contact Form'
-    default: return block.type
+    default: return (block as any).type
   }
 }
