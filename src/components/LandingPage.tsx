@@ -125,9 +125,7 @@ export function LandingPage({
   const [templates, setTemplates] = useState<ApiTemplate[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Sandbox & Templates filter state
-  const [sandboxTemplateId, setSandboxTemplateId] = useState<number | null>(null)
-  const [sandboxViewport, setSandboxViewport] = useState<'desktop' | 'mobile'>('desktop')
+  // Templates filter & preview modal state
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [previewTemplate, setPreviewTemplate] = useState<ApiTemplate | null>(null)
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop')
@@ -156,9 +154,6 @@ export function LandingPage({
           setPlans(data.plans || [])
           setCategories(data.categories || [])
           setTemplates(data.templates || [])
-          if (data.templates && data.templates.length > 0) {
-            setSandboxTemplateId(data.templates[0].id)
-          }
         }
       } catch (err) {
         console.error('Failed to load landing page data:', err)
@@ -180,9 +175,7 @@ export function LandingPage({
     )
   }
 
-  const sandboxTemplates = templates.slice(0, 5)
-  const activeSandboxTemplate =
-    templates.find((t) => t.id === sandboxTemplateId) || templates[0] || null
+  const featuredCollage = templates.slice(0, 3)
 
   const filteredTemplates = templates.filter((t) => {
     if (selectedCategory === 'all') return true
@@ -283,229 +276,159 @@ export function LandingPage({
         </div>
       </header>
 
-      {/* 2. Hero Section */}
-      <section className="pt-20 pb-16 px-5 text-center max-w-4xl mx-auto">
-        {content.hero.badge_text && (
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-zinc-200/90 text-xs font-medium text-zinc-700 shadow-2xs mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span>{content.hero.badge_text}</span>
-          </div>
-        )}
-
-        <h1 className="text-5xl sm:text-7xl font-bold tracking-tight text-zinc-950 leading-[1.05]">
-          <span className="block">{content.hero.headline_line1}</span>
-          <span className="block text-zinc-500 mt-1">{content.hero.headline_line2}</span>
-        </h1>
-
-        <p className="mt-6 text-lg sm:text-xl text-zinc-600 max-w-2xl mx-auto leading-relaxed">
-          {content.hero.subheadline}
-        </p>
-
-        <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-          <button
-            onClick={() => onStartBuilding()}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-zinc-900 hover:bg-black text-white font-semibold text-base shadow-sm transition cursor-pointer"
-          >
-            <span>{content.hero.primary_cta}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-          <a
-            href="#templates"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white hover:bg-zinc-100 text-zinc-800 border border-zinc-200 font-semibold text-base transition"
-          >
-            {content.hero.secondary_cta}
-          </a>
-        </div>
-
-        {content.hero.trust_note && (
-          <p className="mt-5 text-xs font-medium text-zinc-500">{content.hero.trust_note}</p>
-        )}
-      </section>
-
-      {/* 3. Live Interactive Sandbox */}
-      {activeSandboxTemplate && (
-        <section className="px-5 pb-24 max-w-6xl mx-auto">
-          <div className="bg-white rounded-3xl border border-zinc-200/90 shadow-sm overflow-hidden">
-            {/* Sandbox Header Bar */}
-            <div className="px-6 py-4 border-b border-zinc-100 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-zinc-50/70">
-              <div>
-                {content.sandbox.section_label && (
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-                    {content.sandbox.section_label}
-                  </span>
-                )}
-                <h2 className="text-sm font-bold text-zinc-900">{content.sandbox.title}</h2>
+      {/* 2. Asymmetric Editorial Hero */}
+      <section className="relative overflow-hidden border-b border-zinc-200/80">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-12 pb-14 lg:pt-16 lg:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Copy Column */}
+          <div className="lg:col-span-6 space-y-6 text-left">
+            {content.hero.badge_text && (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                <span>{content.hero.badge_text}</span>
               </div>
+            )}
 
-              {/* Template Switcher Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-                {sandboxTemplates.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setSandboxTemplateId(t.id)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer ${
-                      activeSandboxTemplate.id === t.id
-                        ? 'bg-zinc-900 text-white'
-                        : 'bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400'
-                    }`}
-                  >
-                    {t.name.split('—')[0].trim()}
-                  </button>
-                ))}
-              </div>
+            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.035em] text-zinc-950 leading-[1.04]">
+              <span className="block">{content.hero.headline_line1}</span>
+              <span className="block text-zinc-500 mt-1">{content.hero.headline_line2}</span>
+            </h1>
 
-              {/* Viewport Toggle & Edit CTA */}
-              <div className="flex items-center gap-2.5 shrink-0">
-                <div className="flex items-center bg-zinc-200/70 p-0.5 rounded-lg">
-                  <button
-                    onClick={() => setSandboxViewport('desktop')}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
-                      sandboxViewport === 'desktop'
-                        ? 'bg-white text-zinc-900 shadow-2xs'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
-                  >
-                    <Monitor className="w-3.5 h-3.5" />
-                    <span>{content.sandbox.desktop_label}</span>
-                  </button>
-                  <button
-                    onClick={() => setSandboxViewport('mobile')}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
-                      sandboxViewport === 'mobile'
-                        ? 'bg-white text-zinc-900 shadow-2xs'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
-                  >
-                    <Smartphone className="w-3.5 h-3.5" />
-                    <span>{content.sandbox.phone_label}</span>
-                  </button>
-                </div>
+            <p className="text-base sm:text-lg text-zinc-600 max-w-lg leading-relaxed">
+              {content.hero.subheadline}
+            </p>
 
-                <button
-                  onClick={() => onStartBuilding(activeSandboxTemplate.document_ast)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-black text-white text-xs font-semibold transition cursor-pointer"
-                >
-                  <span>{content.sandbox.edit_button_label}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Live Compiled Iframe Preview */}
-            <div className="p-6 sm:p-10 bg-zinc-100/70 flex justify-center">
-              <div
-                className={`bg-white rounded-2xl border border-zinc-200 shadow-md overflow-hidden transition-all duration-300 ${
-                  sandboxViewport === 'mobile' ? 'w-[375px] h-[560px]' : 'w-full h-[540px]'
-                }`}
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <button
+                onClick={() => onStartBuilding()}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-semibold text-sm transition cursor-pointer"
               >
-                <iframe
-                  key={`${activeSandboxTemplate.id}-${sandboxViewport}`}
-                  srcDoc={compileToStaticHTML(activeSandboxTemplate.document_ast, undefined, {
-                    showBranding: false,
-                  })}
-                  title={activeSandboxTemplate.name}
-                  className="w-full h-full border-0"
-                  sandbox="allow-same-origin"
-                />
-              </div>
+                <span>{content.hero.primary_cta}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <a
+                href="#templates"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 font-semibold text-sm transition"
+              >
+                {content.hero.secondary_cta}
+              </a>
+            </div>
+
+            {content.hero.trust_note && (
+              <p className="text-xs font-medium text-zinc-500 pt-1">{content.hero.trust_note}</p>
+            )}
+          </div>
+
+          {/* Right Real-Template Visual Mosaic */}
+          <div className="lg:col-span-6">
+            <div className="grid grid-cols-12 gap-3 sm:gap-4">
+              {featuredCollage[0] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewViewport('desktop')
+                    setPreviewTemplate(featuredCollage[0])
+                  }}
+                  className="col-span-12 group relative aspect-[16/9] rounded-xl overflow-hidden border border-zinc-200 bg-zinc-900 text-left cursor-pointer shadow-sm"
+                >
+                  {featuredCollage[0].thumbnail_url && (
+                    <img
+                      src={featuredCollage[0].thumbnail_url}
+                      alt={featuredCollage[0].name}
+                      className="w-full h-full object-cover opacity-90 group-hover:scale-[1.03] transition duration-500"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                  <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase tracking-widest text-zinc-300">
+                        {featuredCollage[0].category?.name || 'Featured Template'}
+                      </span>
+                      <span className="block text-sm sm:text-base font-bold text-white leading-tight mt-0.5">
+                        {featuredCollage[0].name}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white text-zinc-900 text-[11px] font-semibold shrink-0">
+                      <Eye className="w-3 h-3" />
+                      Preview
+                    </span>
+                  </div>
+                </button>
+              )}
+
+              {featuredCollage.slice(1, 3).map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => {
+                    setPreviewViewport('desktop')
+                    setPreviewTemplate(tpl)
+                  }}
+                  className="col-span-6 group relative aspect-[4/3] rounded-xl overflow-hidden border border-zinc-200 bg-zinc-900 text-left cursor-pointer shadow-sm"
+                >
+                  {tpl.thumbnail_url && (
+                    <img
+                      src={tpl.thumbnail_url}
+                      alt={tpl.name}
+                      className="w-full h-full object-cover opacity-90 group-hover:scale-[1.04] transition duration-500"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                  <div className="absolute bottom-3 left-3.5 right-3.5">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-300 truncate">
+                      {tpl.category?.name || 'Template'}
+                    </span>
+                    <span className="block text-xs sm:text-sm font-bold text-white truncate mt-0.5">
+                      {tpl.name.split('—')[0].trim()}
+                    </span>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
-        </section>
-      )}
-
-      {/* 4. How It Works (3 Steps) */}
-      <section className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          {content.steps.eyebrow && (
-            <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-              {content.steps.eyebrow}
-            </span>
-          )}
-          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
-            {content.steps.title}
-          </h2>
-          {content.steps.subtitle && (
-            <p className="mt-3 text-base text-zinc-600">{content.steps.subtitle}</p>
-          )}
         </div>
+      </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {content.steps.items?.map((step, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-2xl border border-zinc-200/80 p-7 flex flex-col justify-between"
-            >
-              <div>
-                <span className="inline-block text-xs font-bold tracking-widest text-zinc-400 mb-4">
-                  {step.number}
-                </span>
-                <h3 className="text-lg font-bold text-zinc-900 mb-2">{step.title}</h3>
-                <p className="text-sm text-zinc-600 leading-relaxed">{step.description}</p>
+      {/* 3. Architectural Proof Strip */}
+      <section className="bg-[#0e1014] text-white border-b border-zinc-800">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-zinc-800">
+          {[
+            { value: '< 25 KB', label: 'Compiled page payload' },
+            { value: 'Zero JS', label: 'Fast pure static output' },
+            { value: 'Multi-page', label: 'Nav, forms, carousels & grids' },
+            { value: '1-Click', label: 'Publish live or export ZIP' },
+          ].map((stat) => (
+            <div key={stat.label} className="py-6 lg:py-7 px-2 lg:px-6 text-left">
+              <div className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                {stat.value}
               </div>
+              <div className="text-xs text-zinc-400 mt-1">{stat.label}</div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 5. Features Bento Grid */}
-      <section id="features" className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          {content.features.eyebrow && (
-            <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-              {content.features.eyebrow}
-            </span>
-          )}
-          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
-            {content.features.title}
-          </h2>
-          {content.features.subtitle && (
-            <p className="mt-3 text-base text-zinc-600">{content.features.subtitle}</p>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {content.features.items?.map((feat, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-2xl border border-zinc-200/80 p-6 hover:border-zinc-300 transition"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center">
-                  {renderFeatureIcon(feat.icon)}
-                </div>
-                {feat.badge && (
-                  <span className="text-[11px] font-semibold text-zinc-500 bg-zinc-100 px-2.5 py-0.5 rounded-full">
-                    {feat.badge}
-                  </span>
-                )}
-              </div>
-              <h3 className="text-base font-bold text-zinc-900 mb-1.5">{feat.title}</h3>
-              <p className="text-sm text-zinc-600 leading-relaxed">{feat.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. Dynamic Templates Showcase (from DB) */}
-      <section id="templates" className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+      {/* 4. Dynamic Templates Showcase (from DB) */}
+      <section id="templates" className="py-16 lg:py-20 px-5 sm:px-8 max-w-7xl mx-auto">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
           <div className="max-w-xl">
             {content.templates_section.eyebrow && (
-              <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+              <span className="text-xs font-bold uppercase tracking-widest text-zinc-500">
                 {content.templates_section.eyebrow}
               </span>
             )}
-            <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-zinc-950">
               {content.templates_section.title}
             </h2>
             {content.templates_section.subtitle && (
-              <p className="mt-3 text-base text-zinc-600">{content.templates_section.subtitle}</p>
+              <p className="mt-2.5 text-sm sm:text-base text-zinc-600">
+                {content.templates_section.subtitle}
+              </p>
             )}
           </div>
 
           <button
             onClick={onOpenTemplatesModal}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-800 hover:text-black underline underline-offset-4 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-900 hover:text-black underline underline-offset-4 cursor-pointer shrink-0"
           >
             <span>{content.templates_section.view_all_label}</span>
             <ArrowRight className="w-4 h-4" />
@@ -516,9 +439,9 @@ export function LandingPage({
         <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
           <button
             onClick={() => setSelectedCategory('all')}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
               selectedCategory === 'all'
-                ? 'bg-zinc-900 text-white'
+                ? 'bg-zinc-950 text-white'
                 : 'bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400'
             }`}
           >
@@ -528,9 +451,9 @@ export function LandingPage({
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.slug)}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 selectedCategory === cat.slug
-                  ? 'bg-zinc-900 text-white'
+                  ? 'bg-zinc-950 text-white'
                   : 'bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400'
               }`}
             >
@@ -544,7 +467,7 @@ export function LandingPage({
           {filteredTemplates.slice(0, 6).map((tpl) => (
             <div
               key={tpl.id}
-              className="group bg-white rounded-2xl border border-zinc-200/80 overflow-hidden hover:shadow-md transition flex flex-col"
+              className="group bg-white rounded-xl border border-zinc-200 overflow-hidden hover:border-zinc-400 hover:shadow-sm transition flex flex-col"
             >
               <div
                 onClick={() => {
@@ -557,7 +480,7 @@ export function LandingPage({
                   <img
                     src={tpl.thumbnail_url}
                     alt={tpl.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                    className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-500"
                     loading="lazy"
                   />
                 ) : (
@@ -566,13 +489,13 @@ export function LandingPage({
                   </div>
                 )}
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition flex items-center justify-center">
-                  <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-zinc-900 text-xs font-semibold shadow-md">
+                  <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white text-zinc-900 text-xs font-semibold shadow-md">
                     <Eye className="w-3.5 h-3.5" />
                     Preview
                   </span>
                 </div>
                 <div className="absolute top-3 right-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-xs text-zinc-800 shadow-2xs">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white/95 text-zinc-900 shadow-2xs">
                     {tpl.tier}
                   </span>
                 </div>
@@ -581,7 +504,7 @@ export function LandingPage({
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
                   {tpl.category && (
-                    <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
+                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
                       {tpl.category.name}
                     </span>
                   )}
@@ -594,7 +517,7 @@ export function LandingPage({
                 <div className="mt-5 pt-4 border-t border-zinc-100 flex items-center gap-2">
                   <button
                     onClick={() => onStartBuilding(tpl.document_ast)}
-                    className="flex-1 py-2 px-3 rounded-lg bg-zinc-900 hover:bg-black text-white text-xs font-semibold transition cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold transition cursor-pointer"
                   >
                     {content.templates_section.use_button_label}
                   </button>
@@ -603,7 +526,7 @@ export function LandingPage({
                       setPreviewViewport('desktop')
                       setPreviewTemplate(tpl)
                     }}
-                    className="py-2 px-3 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                    className="py-2 px-3 rounded-md border border-zinc-300 hover:bg-zinc-50 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>{content.templates_section.preview_button_label}</span>
@@ -615,133 +538,268 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* 7. Dynamic Pricing Section (from DB) */}
-      <section id="pricing" className="py-20 px-5 max-w-6xl mx-auto border-t border-zinc-200/70">
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          {content.pricing_section.eyebrow && (
-            <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-              {content.pricing_section.eyebrow}
-            </span>
-          )}
-          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950">
-            {content.pricing_section.title}
-          </h2>
-          {content.pricing_section.subtitle && (
-            <p className="mt-3 text-base text-zinc-600">{content.pricing_section.subtitle}</p>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          {plans.map((plan) => (
-            <div
-              key={plan.id}
-              className={`rounded-2xl p-7 flex flex-col justify-between transition ${
-                plan.is_featured
-                  ? 'bg-zinc-950 text-white border border-zinc-900 shadow-lg'
-                  : 'bg-white text-zinc-900 border border-zinc-200/90'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-lg font-bold">{plan.name}</h3>
-                  {plan.is_featured && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white text-zinc-950">
-                      {content.pricing_section.popular_badge}
-                    </span>
-                  )}
-                </div>
-
-                <p
-                  className={`text-xs leading-relaxed mb-6 ${
-                    plan.is_featured ? 'text-zinc-400' : 'text-zinc-600'
-                  }`}
-                >
-                  {plan.description}
-                </p>
-
-                <div className="mb-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-bold tracking-tight">
-                    {Number(plan.price_monthly) === 0
-                      ? content.pricing_section.free_price_label
-                      : `$${plan.price_monthly}`}
-                  </span>
-                  {Number(plan.price_monthly) > 0 && (
-                    <span
-                      className={`text-sm ${
-                        plan.is_featured ? 'text-zinc-400' : 'text-zinc-500'
-                      }`}
-                    >
-                      {content.pricing_section.monthly_suffix}
-                    </span>
-                  )}
-                </div>
-
-                <ul className="space-y-2.5 mb-8">
-                  {plan.features?.map((feat, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5 text-xs">
-                      <Check
-                        className={`w-4 h-4 shrink-0 mt-0.5 ${
-                          plan.is_featured ? 'text-emerald-400' : 'text-zinc-900'
-                        }`}
-                      />
-                      <span className={plan.is_featured ? 'text-zinc-200' : 'text-zinc-700'}>
-                        {feat}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
+      {/* 5. How It Works — Split Editorial Timeline */}
+      <section className="bg-white border-y border-zinc-200/80 py-16 lg:py-20">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+          <div className="lg:col-span-5 lg:sticky lg:top-24">
+            {content.steps.eyebrow && (
+              <span className="text-xs font-bold uppercase tracking-widest text-zinc-500">
+                {content.steps.eyebrow}
+              </span>
+            )}
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-zinc-950 leading-tight">
+              {content.steps.title}
+            </h2>
+            {content.steps.subtitle && (
+              <p className="mt-3 text-sm sm:text-base text-zinc-600 leading-relaxed max-w-md">
+                {content.steps.subtitle}
+              </p>
+            )}
+            <div className="mt-6">
               <button
-                onClick={() => {
-                  if (Number(plan.price_monthly) === 0) {
-                    onStartBuilding()
-                  } else {
-                    onOpenAuth('register')
-                  }
-                }}
-                className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  plan.is_featured
-                    ? 'bg-white text-zinc-950 hover:bg-zinc-100'
-                    : 'bg-zinc-900 text-white hover:bg-black'
-                }`}
+                onClick={() => onStartBuilding()}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-sm font-semibold transition cursor-pointer"
               >
-                {content.pricing_section.cta_label}
+                <span>Open Studio</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-          ))}
-        </div>
+          </div>
 
-        {content.pricing_section.current_plan_note && (
-          <p className="text-center text-xs text-zinc-500 mt-8">
-            {content.pricing_section.current_plan_note}
-          </p>
-        )}
+          <div className="lg:col-span-7 divide-y divide-zinc-200 border-t lg:border-t-0 border-zinc-200">
+            {content.steps.items?.map((step, idx) => (
+              <div key={idx} className="py-7 first:lg:pt-0 flex items-start gap-6">
+                <span className="font-mono text-sm font-bold text-zinc-400 pt-1 shrink-0 w-8">
+                  {step.number}
+                </span>
+                <div>
+                  <h3 className="text-lg sm:text-xl font-bold text-zinc-950 mb-1.5">
+                    {step.title}
+                  </h3>
+                  <p className="text-sm sm:text-base text-zinc-600 leading-relaxed max-w-xl">
+                    {step.description}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
-      {/* 8. Final CTA Banner */}
-      <section className="py-20 px-5 max-w-4xl mx-auto">
-        <div className="bg-zinc-950 text-white rounded-3xl p-10 sm:p-14 text-center">
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-            {content.cta_banner.title}
-          </h2>
-          {content.cta_banner.subtitle && (
-            <p className="mt-4 text-base text-zinc-400 max-w-xl mx-auto">
-              {content.cta_banner.subtitle}
+      {/* 6. Asymmetric Features Bento Grid */}
+      <section id="features" className="py-16 lg:py-20 px-5 sm:px-8 max-w-7xl mx-auto">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+          <div className="max-w-2xl">
+            {content.features.eyebrow && (
+              <span className="text-xs font-bold uppercase tracking-widest text-zinc-500">
+                {content.features.eyebrow}
+              </span>
+            )}
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-zinc-950">
+              {content.features.title}
+            </h2>
+          </div>
+          {content.features.subtitle && (
+            <p className="text-sm sm:text-base text-zinc-600 max-w-md">{content.features.subtitle}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
+          {content.features.items?.map((feat, idx) => {
+            const isHeroCard = idx === 0
+            const spanClass =
+              idx === 0 || idx === 3
+                ? 'md:col-span-7'
+                : idx === 1 || idx === 2
+                ? 'md:col-span-5'
+                : 'md:col-span-6'
+
+            return (
+              <div
+                key={idx}
+                className={`${spanClass} rounded-xl border p-6 sm:p-7 flex flex-col justify-between transition ${
+                  isHeroCard
+                    ? 'bg-[#0e1014] text-white border-zinc-800'
+                    : 'bg-white text-zinc-900 border-zinc-200 hover:border-zinc-400'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-6">
+                  <div
+                    className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                      isHeroCard ? 'bg-zinc-800 text-white [&_svg]:text-white' : 'bg-zinc-100'
+                    }`}
+                  >
+                    {renderFeatureIcon(feat.icon)}
+                  </div>
+                  {feat.badge && (
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded ${
+                        isHeroCard
+                          ? 'bg-zinc-800 text-zinc-200'
+                          : 'bg-zinc-100 text-zinc-600'
+                      }`}
+                    >
+                      {feat.badge}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h3
+                    className={`text-lg font-bold mb-1.5 ${
+                      isHeroCard ? 'text-white' : 'text-zinc-950'
+                    }`}
+                  >
+                    {feat.title}
+                  </h3>
+                  <p
+                    className={`text-sm leading-relaxed ${
+                      isHeroCard ? 'text-zinc-300' : 'text-zinc-600'
+                    }`}
+                  >
+                    {feat.description}
+                  </p>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* 7. Dynamic Pricing Section (from DB) */}
+      <section id="pricing" className="py-16 lg:py-20 bg-[#f2f0e9] border-y border-zinc-200/80">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+            <div>
+              {content.pricing_section.eyebrow && (
+                <span className="text-xs font-bold uppercase tracking-widest text-zinc-500">
+                  {content.pricing_section.eyebrow}
+                </span>
+              )}
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-zinc-950">
+                {content.pricing_section.title}
+              </h2>
+            </div>
+            {content.pricing_section.subtitle && (
+              <p className="text-sm sm:text-base text-zinc-600 max-w-md">
+                {content.pricing_section.subtitle}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {plans.map((plan) => (
+              <div
+                key={plan.id}
+                className={`rounded-xl p-7 flex flex-col justify-between transition ${
+                  plan.is_featured
+                    ? 'bg-[#0e1014] text-white border border-zinc-900 shadow-lg'
+                    : 'bg-white text-zinc-900 border border-zinc-200'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-lg font-bold">{plan.name}</h3>
+                    {plan.is_featured && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-white text-zinc-950">
+                        {content.pricing_section.popular_badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <p
+                    className={`text-xs leading-relaxed mb-6 ${
+                      plan.is_featured ? 'text-zinc-400' : 'text-zinc-600'
+                    }`}
+                  >
+                    {plan.description}
+                  </p>
+
+                  <div className="mb-6 flex items-baseline gap-1">
+                    <span className="text-4xl font-bold tracking-tight">
+                      {Number(plan.price_monthly) === 0
+                        ? content.pricing_section.free_price_label
+                        : `$${plan.price_monthly}`}
+                    </span>
+                    {Number(plan.price_monthly) > 0 && (
+                      <span
+                        className={`text-sm ${
+                          plan.is_featured ? 'text-zinc-400' : 'text-zinc-500'
+                        }`}
+                      >
+                        {content.pricing_section.monthly_suffix}
+                      </span>
+                    )}
+                  </div>
+
+                  <ul className="space-y-2.5 mb-8">
+                    {plan.features?.map((feat, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-xs">
+                        <Check
+                          className={`w-4 h-4 shrink-0 mt-0.5 ${
+                            plan.is_featured ? 'text-emerald-400' : 'text-zinc-900'
+                          }`}
+                        />
+                        <span className={plan.is_featured ? 'text-zinc-200' : 'text-zinc-700'}>
+                          {feat}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  onClick={() => {
+                    if (Number(plan.price_monthly) === 0) {
+                      onStartBuilding()
+                    } else {
+                      onOpenAuth('register')
+                    }
+                  }}
+                  className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    plan.is_featured
+                      ? 'bg-white text-zinc-950 hover:bg-zinc-100'
+                      : 'bg-zinc-950 text-white hover:bg-zinc-800'
+                  }`}
+                >
+                  {content.pricing_section.cta_label}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {content.pricing_section.current_plan_note && (
+            <p className="text-xs text-zinc-500 mt-6">
+              {content.pricing_section.current_plan_note}
             </p>
           )}
-          <div className="mt-8">
+        </div>
+      </section>
+
+      {/* 8. Full-Width Final CTA Band */}
+      <section className="bg-[#0e1014] text-white py-16 lg:py-20">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-tight">
+              {content.cta_banner.title}
+            </h2>
+            {content.cta_banner.subtitle && (
+              <p className="mt-3 text-sm sm:text-base text-zinc-400 max-w-xl">
+                {content.cta_banner.subtitle}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-2.5 shrink-0">
             <button
               onClick={() => onStartBuilding()}
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-zinc-950 hover:bg-zinc-100 font-semibold text-sm transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg bg-white text-zinc-950 hover:bg-zinc-100 font-semibold text-sm transition cursor-pointer"
             >
               <span>{content.cta_banner.button_label}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+            {content.cta_banner.note && (
+              <p className="text-xs text-zinc-500">{content.cta_banner.note}</p>
+            )}
           </div>
-          {content.cta_banner.note && (
-            <p className="mt-4 text-xs text-zinc-500">{content.cta_banner.note}</p>
-          )}
         </div>
       </section>
 
